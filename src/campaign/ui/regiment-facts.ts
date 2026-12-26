@@ -1,7 +1,5 @@
 /** What the campaign panels say about regiments and what they carry, worked out from the rules. No DOM. */
 
-import { ARMY_BOOKS } from '../../data/armies';
-import { BUILDING } from '../../data/buildings';
 import {
   ALL_GEAR,
   bannerOf,
@@ -13,11 +11,19 @@ import {
   type GearKind,
 } from '../../data/gear';
 import { rosterOf } from '../../data/rosters';
-import { TECH } from '../../data/techs';
-import { COMMON, type UnitClass, type UnitDef } from '../../data/units';
+import { type UnitClass, type UnitDef } from '../../data/units';
 import { STATS, type Stat } from '../../ui/faction-facts';
 import type { Effect } from '../../ui/gear-facts';
-import { armouryAt, availableUnits, cityAt, hasResource, knows, unitCost, type Offer } from '../rules';
+import {
+  armouryAt,
+  availableUnits,
+  cityAt,
+  hasResource,
+  knows,
+  lacksBuilding,
+  unitCost,
+  type Offer,
+} from '../rules';
 import type { Army, City, Faction, GameState, Regiment } from '../types';
 
 export const CLASSES: UnitClass[] = ['infantry', 'spear', 'missile', 'cavalry', 'siege'];
@@ -40,7 +46,7 @@ export function recruits(s: GameState, c: City): Recruit[] {
   const all = availableUnits(s, c.owner).map((def) => ({
     def,
     cost: unitCost(s, c, def),
-    why: def.building && !c.buildings.includes(def.building) ? `needs ${BUILDING[def.building].name}` : '',
+    why: lacksBuilding(c, def),
     short: def.needs && !hasResource(s, c.owner, def.needs) ? def.needs : null,
   }));
   return all
@@ -144,28 +150,4 @@ export const laterRetraining = (f: Faction, r: Regiment): UnitDef[] =>
 export function armouryOff(s: GameState, a: Army): string | null {
   if (armouryAt(s, a)) return null;
   return cityAt(s, a.tile)?.owner === a.owner ? 'Closed during unrest' : 'Only in one of your cities';
-}
-
-// ---------- research ----------
-
-export interface Unlocks {
-  units: UnitDef[];
-  gear: Gear[];
-  banners: Banner[];
-}
-/** What a technology gives this nation's army. */
-export function unlocks(civ: string, tech: string): Unlocks {
-  const b = ARMY_BOOKS[civ],
-    by = <T extends { tech?: string | null }>(l: T[] = []): T[] => l.filter((x) => x.tech === tech);
-  return {
-    units: by(rosterOf(civ)).filter((d) => d.recruitable),
-    gear: by(b?.gear),
-    banners: by(b?.banners),
-  };
-}
-/** The technology's other effects. The table names common regiments, which a nation with its own never sees. */
-export function otherEffects(tech: string): string {
-  const parts = TECH[tech].effect.split('; ').filter((p) => !COMMON.some((d) => d.name === p)),
-    text = parts.join('; ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

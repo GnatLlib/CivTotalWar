@@ -1,6 +1,7 @@
 /** The research dialog. */
 
 import { audio } from '../../audio';
+import { unlocks } from '../../data/rosters';
 import { TECH, TECHS } from '../../data/techs';
 import { h } from '../../ui/dom';
 import { modal } from '../../ui/modal';
@@ -8,9 +9,9 @@ import { effects, iconOf } from '../../ui/gear-facts';
 import { icon, unitIcon } from '../../ui/icons';
 import { canResearch, factionReport, setResearch } from '../rules';
 import type { CampaignUi } from './context';
-import { otherEffects, unlocks, type Unlocks } from './regiment-facts';
 import { tipped } from './regiment-view';
 
+type Unlocks = ReturnType<typeof unlocks>;
 /** How many regiments, pieces of equipment and banners a technology brings, for its card. */
 function counts({ units, gear, banners }: Unlocks): HTMLElement {
   const part = (ic: string, n: number, one: string, more: string): HTMLElement | null =>
@@ -26,7 +27,7 @@ function counts({ units, gear, banners }: Unlocks): HTMLElement {
   );
 }
 /** Everything it brings, by name. */
-function unlockTip(name: string, other: string, { units, gear, banners }: Unlocks): (Node | null)[] {
+function unlockTip(name: string, effect: string, { units, gear, banners }: Unlocks): (Node | null)[] {
   const list = (title: string, rows: [string, string, string][]): HTMLElement | null =>
     rows.length
       ? h(
@@ -40,7 +41,7 @@ function unlockTip(name: string, other: string, { units, gear, banners }: Unlock
       : null;
   return [
     h('b', {}, name),
-    other ? h('div', {}, other) : null,
+    h('div', {}, effect),
     list(
       'Regiments',
       units.map((d) => [unitIcon(d.id), d.name, '']),
@@ -93,8 +94,7 @@ export function techTree(ui: CampaignUi): void {
           const done = me.techs.includes(t.id),
             can = canResearch(me, t.id),
             p = me.progress[t.id] ?? 0,
-            army = unlocks(me.civ, t.id),
-            other = otherEffects(t.id);
+            army = unlocks(me.civ, t.id);
           const card = h(
             'button.tech',
             {
@@ -111,7 +111,7 @@ export function techTree(ui: CampaignUi): void {
               },
             },
             h('b', {}, t.name),
-            h('span.tech-other', {}, other),
+            h('span', {}, t.effect),
             h(
               'small.num',
               {},
@@ -123,7 +123,7 @@ export function techTree(ui: CampaignUi): void {
               counts(army),
             ),
           );
-          return tipped(card, () => unlockTip(t.name, other, army));
+          return tipped(card, () => unlockTip(t.name, t.effect, army));
         }),
       ),
     ],
