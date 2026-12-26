@@ -59,8 +59,11 @@ const ENGINE: Record<NonNullable<Look['engine']>, Physical> = {
   catapult: { range: 210, minRange: 45, ammo: 22, reload: 11, mdmg: 32, ap: 0.8, scatter: 5 },
   trebuchet: { range: 240, minRange: 60, ammo: 16, reload: 14, mdmg: 46, ap: 0.85, scatter: 5, blast: 3.1 },
   ballista: { range: 200, minRange: 25, ammo: 26, reload: 8, mdmg: 40, ap: 0.9, scatter: 2, blast: 1.6 },
+  // Close enough to stand in one row, so that a full army of them fits on the field.
   scorpion: {
     men: 6,
+    files: 6,
+    spacing: 4.2,
     range: 160,
     minRange: 15,
     ammo: 34,
@@ -85,7 +88,7 @@ function body(cls: UnitClass, look: Look): Physical {
   if (look.engine) return { ...CREW, ...ENGINE[look.engine] };
   const ride = look.mount ? { ...MOUNT[look.mount], mp: 5 } : FOOT;
   if (cls === 'missile') return { ...ride, men: 60, spacing: 1.4, run: 4.9, ...SHOT[look.weapon] };
-  if (look.weapon === 'pike')
+  if (look.weapon === 'pike' && !look.mount)
     return { ...ride, men: 90, reach: 4.4, files: 15, spacing: 1, walk: 2, run: 3.7, mass: 1.2 };
   if (cls === 'spear') return { ...ride, reach: 2.4, mass: 1.1 };
   return ride;

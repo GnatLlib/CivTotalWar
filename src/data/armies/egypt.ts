@@ -4,10 +4,12 @@ import { book } from './kit';
 const FOOT: UnitClass[] = ['infantry', 'spear'],
   /** Everyone who fights in person. */
   MEN: UnitClass[] = [...FOOT, 'missile', 'cavalry'],
-  /** Everyone who shoots. Riders with only lances are named one by one below. */
+  /** Everyone who shoots. Riders without a bow are left out one by one. */
   SHOOTERS: UnitClass[] = ['missile', 'cavalry'];
 /** Pikes, bulls' horns and sea raiders come with shields of their own. */
 const OWN_SHIELDS = ['machimoi-pikes', 'kleruch-pikes', 'guardians-of-apis', 'sherden-guard'];
+/** Mounted bowmen have no hand for a lance. */
+const RIDING_BOWS = ['archer-chariots', 'falcon-chariots', 'camel-archers'];
 const LANCERS = ['war-chariots', 'golden-chariots', 'camel-riders', 'camel-guard'];
 
 // Linen white, reed brown, Nile blue and the red of the desert dress the foot; gold is kept for the late guards.
@@ -104,18 +106,18 @@ export const EGYPT = book({
         legs: BROWN,
         skin: BROWN,
       },
-      men: 90,
-      atk: 36,
-      def: 35,
+      men: 84,
+      atk: 35,
+      def: 34,
       armor: 28,
       dmg: 8,
       charge: 9,
       morale: 64,
       traits: ['volley'],
       range: 30,
-      ammo: 3,
+      ammo: 2,
       reload: 3,
-      mdmg: 13,
+      mdmg: 12,
       scatter: 4,
       desc: 'The strong of arm, regulars of the line. They throw javelins first, then fight on behind tall hide shields.',
     },
@@ -266,7 +268,7 @@ export const EGYPT = book({
       mass: 1.25,
       walk: 2.2,
       run: 4.1,
-      desc: 'Sea raiders beaten once and hired ever since. In horned helmets, they are the only truly heavy foot Egypt has.',
+      desc: 'Sea raiders beaten once and hired ever since. The heaviest foot in Egypt, sturdy in a line and slow out of it.',
     },
     {
       id: 'guardians-of-apis',
@@ -288,10 +290,10 @@ export const EGYPT = book({
         cape: 'team',
       },
       men: 74,
-      atk: 40,
+      atk: 44,
       def: 44,
       armor: 50,
-      dmg: 8,
+      dmg: 8.5,
       ap: 0.2,
       charge: 5,
       morale: 84,
@@ -299,6 +301,7 @@ export const EGYPT = book({
       walk: 2.2,
       run: 4.1,
       traits: ['laststand', 'inspire'],
+      hp: 22,
       desc: 'Keepers of the sacred bull, who die where they stand and hearten all who see it. Poor at chasing anyone.',
     },
     // Spears and pikes
@@ -440,7 +443,7 @@ export const EGYPT = book({
       desc: 'Fowlers from the marshes with simple bows. Alone they hit little, but nobody comes alone.',
     },
     {
-      id: 'host-of-amun',
+      id: 'bowmen-of-amun',
       name: 'Bowmen of Amun',
       cls: 'missile',
       tier: 2,
@@ -475,7 +478,7 @@ export const EGYPT = book({
       cls: 'missile',
       tier: 4,
       line: 'bows',
-      from: ['host-of-amun'],
+      from: ['bowmen-of-amun'],
       tech: 'education',
       look: {
         helmet: 'cap',
@@ -625,7 +628,7 @@ export const EGYPT = book({
       ap: 0.4,
       scatter: 1.9,
       traits: ['dauntless'],
-      desc: 'The pupil smiters. They pick off officers from beyond the reach of other bows, but do not cover a wide front.',
+      desc: 'The pupil smiters. Long, straight shots that go through armour, from too few men to cover a wide front.',
     },
     // Chariots
     {
@@ -687,8 +690,8 @@ export const EGYPT = book({
         barding: 'cloth',
       },
       hp: 96,
-      atk: 24,
-      def: 22,
+      atk: 22,
+      def: 21,
       armor: 10,
       dmg: 10,
       charge: 16,
@@ -696,8 +699,8 @@ export const EGYPT = book({
       run: 10.6,
       range: 88,
       ammo: 44,
-      reload: 2.8,
-      mdmg: 9.5,
+      reload: 2.7,
+      mdmg: 12,
       scatter: 3.8,
       traits: ['parthian'],
       desc: 'A driver, a bowman and two quivers. They circle and shoot without stopping, and lose any fight they stop for.',
@@ -760,8 +763,8 @@ export const EGYPT = book({
         barding: 'cloth',
       },
       hp: 110,
-      atk: 33,
-      def: 31,
+      atk: 29,
+      def: 30,
       armor: 24,
       dmg: 11,
       charge: 20,
@@ -769,8 +772,8 @@ export const EGYPT = book({
       run: 11.6,
       range: 102,
       ammo: 54,
-      reload: 2.4,
-      mdmg: 12.5,
+      reload: 2.3,
+      mdmg: 15.5,
       scatter: 3.2,
       traits: ['parthian'],
       desc: 'The best archers behind the fastest teams in the royal stables. Nothing on wheels or hooves can pin them down.',
@@ -814,7 +817,7 @@ export const EGYPT = book({
     // Camels
     {
       id: 'camel-riders',
-      name: 'Desert Camel Riders',
+      name: 'Sinai Camel Riders',
       cls: 'cavalry',
       tier: 3,
       line: 'camels',
@@ -859,16 +862,16 @@ export const EGYPT = book({
         coat: 0x9a7444,
         barding: 'cloth',
       },
-      atk: 32,
-      def: 30,
+      atk: 29,
+      def: 29,
       armor: 20,
       dmg: 8,
       charge: 10,
       morale: 62,
       range: 92,
       ammo: 24,
-      reload: 5.4,
-      mdmg: 10,
+      reload: 5.2,
+      mdmg: 12,
       scatter: 3.8,
       traits: ['horsebane', 'parthian'],
       desc: 'High in the saddle and steady to shoot from. They harry riders all day but are slower than any horse.',
@@ -1118,7 +1121,7 @@ export const EGYPT = book({
     },
     // Spearheads: one branch for the enemy's horses, one for his foot
     {
-      id: 'hardened-spears',
+      id: 'reed-cutters',
       name: 'Reed-cutter Spears',
       kind: 'weapon',
       line: 'spears',
@@ -1134,7 +1137,7 @@ export const EGYPT = book({
       kind: 'weapon',
       line: 'spears',
       tier: 2,
-      from: ['hardened-spears'],
+      from: ['reed-cutters'],
       tech: 'iron',
       cls: ['spear'],
       add: { atk: 3, dmg: 0.2, vsCav: 1 },
@@ -1146,7 +1149,7 @@ export const EGYPT = book({
       kind: 'weapon',
       line: 'spears',
       tier: 3,
-      from: ['hardened-spears'],
+      from: ['reed-cutters'],
       tech: 'mathematics',
       cls: ['spear'],
       add: { vsCav: 9, atk: 1 },
@@ -1186,11 +1189,12 @@ export const EGYPT = book({
       tech: 'riding',
       cls: ['cavalry'],
       add: { charge: 7, atk: 4, def: -1 },
+      not: RIDING_BOWS,
       desc: 'Longer shafts for striking down from a car or a saddle, and awkward to defend with.',
     },
     {
       id: 'scythed-axles',
-      name: 'Scythed Axles',
+      name: 'Nile Harvest Scythes',
       kind: 'weapon',
       line: 'lances',
       tier: 3,
@@ -1211,6 +1215,7 @@ export const EGYPT = book({
       tech: 'stirrups',
       cls: ['cavalry'],
       add: { charge: 10, atk: 6, ap: 0.1, def: -1 },
+      not: RIDING_BOWS,
       desc: 'Steel-shod lances that go through a coat of mail. A rider has only one hand left for himself.',
     },
     {
@@ -1324,7 +1329,7 @@ export const EGYPT = book({
     },
     {
       id: 'needle-arrows',
-      name: 'Needle Arrows',
+      name: 'Theban Needle Arrows',
       kind: 'ammunition',
       line: 'arrows',
       tier: 3,
@@ -1337,7 +1342,7 @@ export const EGYPT = book({
       desc: 'Thin square points for picking out the joints of armour. The wounds they leave are small.',
     },
     {
-      id: 'steel-arrows',
+      id: 'arrows-of-neith',
       name: 'Arrows of Neith',
       kind: 'ammunition',
       line: 'arrows',
@@ -1352,7 +1357,7 @@ export const EGYPT = book({
     // Fire: for everything that shoots or throws
     {
       id: 'pitch-wraps',
-      name: 'Pitch Wrappings',
+      name: 'Dead Sea Pitch',
       kind: 'ammunition',
       line: 'fire',
       tier: 2,
@@ -1363,7 +1368,7 @@ export const EGYPT = book({
     },
     {
       id: 'reed-fire',
-      name: 'Burning Reed Bundles',
+      name: 'Burning Papyrus',
       kind: 'ammunition',
       line: 'fire',
       tier: 3,
@@ -1386,8 +1391,8 @@ export const EGYPT = book({
       desc: 'Rock oil from the coast seeps burns on water and on men. Aiming it is another matter.',
     },
     {
-      id: 'sekhmet-fire',
-      name: 'Fire of Sekhmet',
+      id: 'apep-fire',
+      name: 'Fire of Apep',
       kind: 'ammunition',
       line: 'fire',
       tier: 5,
@@ -1475,7 +1480,7 @@ export const EGYPT = book({
       desc: 'Hide as thick as a thumb. Arrows stick in it, and so do swords.',
     },
     {
-      id: 'bronze-shields',
+      id: 'shields-of-ptah',
       name: 'Shields of Ptah',
       kind: 'shield',
       line: 'shields',
@@ -1494,7 +1499,7 @@ export const EGYPT = book({
       kind: 'shield',
       line: 'shields',
       tier: 5,
-      from: ['bronze-shields'],
+      from: ['shields-of-ptah'],
       tech: 'guilds',
       cls: MEN,
       add: { def: 5, armor: 6, morale: 5 },
@@ -1516,7 +1521,7 @@ export const EGYPT = book({
     },
     {
       id: 'glued-linen',
-      name: 'Glued Linen Corslets',
+      name: 'Memphite Linen Corslets',
       kind: 'armour',
       line: 'linen',
       tier: 2,
@@ -1553,7 +1558,7 @@ export const EGYPT = book({
     // Scale: more of it, at a slower pace
     {
       id: 'bronze-scales',
-      name: 'Bronze Scale Shirts',
+      name: 'Theban Scale Shirts',
       kind: 'armour',
       line: 'scale',
       tier: 2,
@@ -1566,7 +1571,7 @@ export const EGYPT = book({
     },
     {
       id: 'long-scales',
-      name: 'Ankle-length Scales',
+      name: "Charioteer's Long Scales",
       kind: 'armour',
       line: 'scale',
       tier: 3,
@@ -1580,7 +1585,7 @@ export const EGYPT = book({
     },
     {
       id: 'steel-scales',
-      name: 'Fish-scale Steel',
+      name: 'Nile Perch Steel',
       kind: 'armour',
       line: 'scale',
       tier: 4,
@@ -1665,7 +1670,7 @@ export const EGYPT = book({
     // Camel tack
     {
       id: 'caravan-saddles',
-      name: 'Caravan Saddles',
+      name: 'Sinai Caravan Saddles',
       kind: 'mount',
       line: 'tack',
       tier: 3,
@@ -1678,7 +1683,7 @@ export const EGYPT = book({
     },
     {
       id: 'camel-coats',
-      name: 'Padded Camel Coats',
+      name: 'Siwa Camel Coats',
       kind: 'mount',
       line: 'tack',
       tier: 4,
@@ -1692,7 +1697,7 @@ export const EGYPT = book({
     },
     {
       id: 'racing-camels',
-      name: 'White Racing Camels',
+      name: 'Beja Racing Camels',
       kind: 'mount',
       line: 'tack',
       tier: 5,
@@ -1702,7 +1707,7 @@ export const EGYPT = book({
       lines: ['camels'],
       add: { def: 3, atk: 3, charge: 8 },
       mul: { walk: 1.1, run: 1.1, tire: 0.6 },
-      desc: 'Bred in the eastern desert and worth a village each. They can catch a horse.',
+      desc: 'White, lean and worth a village each. On these a rider can catch a horse.',
     },
     // Blessings
     {
@@ -1768,7 +1773,7 @@ export const EGYPT = book({
     // Shooting drill
     {
       id: 'counted-volleys',
-      name: 'Counted Volleys',
+      name: 'Scribe-counted Volleys',
       kind: 'training',
       line: 'archery',
       tier: 2,
@@ -1781,7 +1786,7 @@ export const EGYPT = book({
     },
     {
       id: 'marsh-hunts',
-      name: 'Marsh Hunts',
+      name: 'Delta Marsh Hunts',
       kind: 'training',
       line: 'archery',
       tier: 3,
@@ -1825,7 +1830,7 @@ export const EGYPT = book({
   banners: [
     {
       id: 'falcon-standard',
-      name: 'Falcon Standard',
+      name: 'Horus Falcon Standard',
       tier: 2,
       tech: 'writing',
       cls: MEN,
@@ -1856,8 +1861,8 @@ export const EGYPT = book({
       desc: "The god's own boat, carried on shoulders. All take heart from it, and despair if it is lost.",
     },
     {
-      id: 'bull-of-montu',
-      name: 'Bull of Montu',
+      id: 'bull-of-apis',
+      name: 'Golden Bull of Apis',
       tier: 5,
       tech: 'banking',
       cls: [...FOOT, 'cavalry'],
@@ -1869,14 +1874,14 @@ export const EGYPT = book({
   ],
   armies: {
     early: [
-      ['host-of-amun', 2],
+      ['bowmen-of-amun', 2],
       ['host-of-ptah', 2],
       ['nile-levy', 2],
       ['archer-chariots', 2],
       ['nubian-hunters', 1],
     ],
     classical: [
-      ['host-of-amun', 2],
+      ['bowmen-of-amun', 2],
       ['nakhtu-aa', 2],
       ['host-of-ptah', 2],
       ['war-chariots', 1],
