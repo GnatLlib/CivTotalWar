@@ -46,7 +46,7 @@ export function melee(d: UnitDef): number {
   for (const f of FOES) {
     const mine = (hit(d.atk - f.def) * d.dmg * through(d.ap, f.armor)) / d.interval,
       theirs = (hit(f.atk - d.def) * f.dmg * through(f.ap, d.armor)) / 1.7;
-    v += Math.sqrt((mine * d.hp) / theirs) / FOES.length;
+    v += Math.sqrt((mine * (d.hp / 2.5)) / theirs) / FOES.length;
   }
   return 0.0655 * Math.pow(v * d.men, 0.92);
 }
@@ -56,10 +56,10 @@ export function fire(d: UnitDef): number {
   const siege = d.cls === 'siege';
   let v = 0;
   for (const f of FOES) v += (d.mdmg * through(d.ap, f.armor)) / FOES.length;
-  const lasts = Math.min(1.1, Math.pow((d.ammo * d.reload) / 125, 0.6)),
+  const lasts = Math.min(1.1, Math.pow((d.ammo * d.reload) / 250, 0.6)),
     reaches = Math.sqrt(d.range / (siege ? 210 : 110)),
     strays = Math.pow(3.4 / Math.max(1, d.scatter), 0.35),
-    hits = siege ? 1.6 * Math.pow((d.blast ?? 2.7) / 2.7, 1.2) : 0.22;
+    hits = siege ? 1.6 * Math.pow((d.blast ?? 2.7) / 2.7, 1.2) : 0.175;
   return hits * Math.pow((v * d.men) / d.reload, 0.92) * lasts * reaches * strays;
 }
 /** Strength on the scale of the common regiments: a Warband is 10, Heavy Infantry 28. */

@@ -28,11 +28,11 @@ type Physical = Partial<UnitDef>;
 /** Men and what they ride or work. A unit states only what differs. */
 const FOOT: Physical = { men: 80 };
 const MOUNT: Record<NonNullable<Look['mount']>, Physical> = {
-  horse: { men: 40, hp: 34, walk: 4.2, run: 11, interval: 1.6, mass: 3.2, files: 14, spacing: 2, reach: 2.2 },
-  camel: { men: 40, hp: 38, walk: 4, run: 9.6, interval: 1.6, mass: 3.4, files: 14, spacing: 2, reach: 2.3 },
+  horse: { men: 40, hp: 85, walk: 4.2, run: 11, interval: 1.6, mass: 3.2, files: 14, spacing: 2, reach: 2.2 },
+  camel: { men: 40, hp: 95, walk: 4, run: 9.6, interval: 1.6, mass: 3.4, files: 14, spacing: 2, reach: 2.3 },
   chariot: {
     men: 16,
-    hp: 110,
+    hp: 275,
     walk: 4,
     run: 10,
     interval: 1.4,
@@ -44,7 +44,7 @@ const MOUNT: Record<NonNullable<Look['mount']>, Physical> = {
   },
   elephant: {
     men: 10,
-    hp: 260,
+    hp: 650,
     walk: 3.4,
     run: 7,
     interval: 1.5,
@@ -56,9 +56,9 @@ const MOUNT: Record<NonNullable<Look['mount']>, Physical> = {
   },
 };
 const ENGINE: Record<NonNullable<Look['engine']>, Physical> = {
-  catapult: { range: 210, minRange: 45, ammo: 22, reload: 11, mdmg: 32, ap: 0.8, scatter: 5 },
-  trebuchet: { range: 240, minRange: 60, ammo: 16, reload: 14, mdmg: 46, ap: 0.85, scatter: 5, blast: 3.1 },
-  ballista: { range: 200, minRange: 25, ammo: 26, reload: 8, mdmg: 40, ap: 0.9, scatter: 2, blast: 1.6 },
+  catapult: { range: 210, minRange: 45, ammo: 44, reload: 11, mdmg: 32, ap: 0.8, scatter: 5 },
+  trebuchet: { range: 240, minRange: 60, ammo: 32, reload: 14, mdmg: 46, ap: 0.85, scatter: 5, blast: 3.1 },
+  ballista: { range: 200, minRange: 25, ammo: 52, reload: 8, mdmg: 40, ap: 0.9, scatter: 2, blast: 1.6 },
   // Smaller and closer together than the other engines, so that a long line of them fits on the field.
   scorpion: {
     men: 6,
@@ -66,22 +66,22 @@ const ENGINE: Record<NonNullable<Look['engine']>, Physical> = {
     spacing: 4.2,
     range: 160,
     minRange: 15,
-    ammo: 34,
+    ammo: 68,
     reload: 5,
     mdmg: 26,
     ap: 0.85,
     scatter: 1.6,
     blast: 1.2,
   },
-  firepot: { range: 170, minRange: 40, ammo: 18, reload: 11, mdmg: 24, ap: 0.5, scatter: 5.5, blast: 3.6 },
+  firepot: { range: 170, minRange: 40, ammo: 36, reload: 11, mdmg: 24, ap: 0.5, scatter: 5.5, blast: 3.6 },
 };
-const CREW: Physical = { men: 4, hp: 130, walk: 1.5, run: 1.9, mass: 9, files: 4, spacing: 7, mp: 2 };
+const CREW: Physical = { men: 4, hp: 325, walk: 1.5, run: 1.9, mass: 9, files: 4, spacing: 7, mp: 2 };
 /** Missile weapons, given to every regiment of class 'missile' that holds one. */
 const SHOT: Partial<Record<Look['weapon'], Physical>> = {
-  bow: { range: 110, ammo: 24, reload: 5.2, mdmg: 9, scatter: 3.4 },
-  crossbow: { range: 105, ammo: 20, reload: 7.4, mdmg: 17, scatter: 2.4, ap: 0.55 },
-  sling: { range: 95, ammo: 28, reload: 4.6, mdmg: 7.5, scatter: 3.8, ap: 0.3 },
-  javelin: { range: 48, ammo: 10, reload: 4, mdmg: 15, scatter: 3.6, ap: 0.35 },
+  bow: { range: 110, ammo: 48, reload: 5.2, mdmg: 9, scatter: 3.4 },
+  crossbow: { range: 105, ammo: 40, reload: 7.4, mdmg: 17, scatter: 2.4, ap: 0.55 },
+  sling: { range: 95, ammo: 56, reload: 4.6, mdmg: 7.5, scatter: 3.8, ap: 0.3 },
+  javelin: { range: 48, ammo: 20, reload: 4, mdmg: 15, scatter: 3.6, ap: 0.35 },
 };
 
 function body(cls: UnitClass, look: Look): Physical {

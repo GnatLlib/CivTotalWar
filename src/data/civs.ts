@@ -181,10 +181,10 @@ export const CIVS: CivDef[] = [
     color: 0x2f5fa8,
     accent: 0xf3c65b,
     aggression: 1,
-    perk: 'Missile regiments shoot 10% further and carry 20% more',
+    perk: 'Missile regiments shoot 15% further and carry 30% more',
     about:
       'Persian archers open fire first and keep shooting for longer. Put a solid line in front of them and let the enemy come.',
-    bonus: { rangeMul: 1.1, ammoMul: 1.2 },
+    bonus: { rangeMul: 1.15, ammoMul: 1.3 },
     cities: [
       'Pasargadae',
       'Susa',

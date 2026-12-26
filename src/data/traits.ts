@@ -28,7 +28,7 @@ export const TRAIT = {
    * included, and the fright it gives its own side. The enemy is glad to see it go. It needs some seconds to turn
    * and get up speed, so those who broke it are mostly spared.
    */
-  rampage: { reach: 0.8, chance: 0.5, damage: 14, after: 2.5, range: 30, morale: -10 },
+  rampage: { reach: 0.8, chance: 0.5, damage: 28, after: 2.5, range: 30, morale: -10 },
   /** Attack gained at half strength; it grows with every man lost. */
   frenzy: { attack: 10 },
   /** Will not break before losing this share of its men. */

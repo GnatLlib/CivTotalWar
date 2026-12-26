@@ -26,11 +26,13 @@ describe('unit match-ups', () => {
     });
   it('horsemen catch and beat archers; archers bleed an advance', () => {
     const r = rate('horsemen', 'archers'),
-      q = rate('warband', 'archers');
+      q = rate('warband', 'archers', { from: 95 });
     console.log(
       `DUEL horsemen v archers win ${r.w} left ${r.l} ${r.t}s; warband v archers win ${q.w} left ${q.l} ${q.t}s`,
     );
     expect(r.w).toBeGreaterThan(0.8);
-    expect(q.l[0]).toBeLessThan(76);
+    // Wounds count too: a man now takes several arrows to fall, so the volleys mostly wear the advance down.
+    console.log(`DUEL warband lost the health of ${q.hurt.toFixed(1)} men to archers`);
+    expect(q.hurt).toBeGreaterThan(4);
   });
 });

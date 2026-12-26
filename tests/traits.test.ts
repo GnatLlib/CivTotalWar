@@ -45,8 +45,8 @@ const rides = (mount: Look['mount'], weapon: Look['weapon'] = 'spear'): Partial<
 });
 const engine = (e: NonNullable<Look['engine']>): UnitRow =>
   row(e, { cls: 'siege', look: { ...LOOK, engine: e }, atk: 8, def: 6, armor: 20, dmg: 4, charge: 0 });
-const DART = { range: 32, ammo: 2, reload: 3, mdmg: 14, scatter: 3.6 };
-const BOW = { range: 90, ammo: 20, reload: 5, mdmg: 9, scatter: 4 };
+const DART = { range: 32, ammo: 4, reload: 3, mdmg: 14, scatter: 3.6 };
+const BOW = { range: 90, ammo: 40, reload: 5, mdmg: 9, scatter: 4 };
 for (const d of book({
   civ: 't',
   about: '',
@@ -207,7 +207,7 @@ describe('traits of the men themselves', () => {
     steps(sim, 1);
     expect(v.state).not.toBe('ready');
   });
-  it('frenzy and last stand win fights that plain men draw', () => {
+  it('frenzy and last stand win fights that plain men draw', { timeout: 30000 }, () => {
     for (const type of ['t-frenzy', 't-laststand'])
       expect(mean({ type }, { type: 't-foot' }), type).toBeGreaterThan(0.03);
   });
@@ -272,11 +272,15 @@ describe('missiles in the hands of fighters', () => {
         const sim = meet([t], ['t-foot'], 60),
           [u, v] = sim.units;
         u.guard = guard;
+        const fresh = sim.hp[v.start];
         sim.orderAttack(v, u);
-        steps(sim, 90, () => {
+        steps(sim, 225, () => {
           if (v.order.type === 'idle' && u.state === 'ready') sim.orderAttack(v, u);
         });
-        expect(fallen(sim, v), `${t} ${guard}`).toBeGreaterThan(8);
+        // Wounds count too: what they shoot off during the approach mostly does not kill yet.
+        let hurt = 0;
+        for (let i = v.start; i < v.start + v.count; i++) hurt += fresh - Math.max(0, sim.hp[i]);
+        expect(hurt / fresh, `${t} ${guard}`).toBeGreaterThan(8);
       }
   });
   it('told to hold their fire, they charge at once', () => {
@@ -379,12 +383,13 @@ describe('beasts and chariots', () => {
     const charge = (foe: string): [number, number] => {
       const sim = meet(['t-elephant'], [foe], 80),
         [u, v] = sim.units;
+      const fresh = sim.hp[u.start];
       sim.orderAttack(u, v);
       steps(sim, 300, () => {
-        if (u.impactT > 4 && u.impactT < 5) sim.concede(0);
+        if (u.impactT > 10 && u.impactT < 11) sim.concede(0);
       });
       let hurt = 0;
-      for (let i = u.start; i < u.start + u.count; i++) hurt += 208 - Math.max(0, sim.hp[i]);
+      for (let i = u.start; i < u.start + u.count; i++) hurt += fresh - Math.max(0, sim.hp[i]);
       return [fallen(sim, v), hurt];
     };
     const foot = charge('t-foot'),
@@ -394,7 +399,7 @@ describe('beasts and chariots', () => {
     expect(pikes[1]).toBeGreaterThan(foot[1]);
     const sim = meet(['t-elephant'], ['archers', 'archers'], 100);
     sim.units[0].guard = true;
-    steps(sim, 90);
+    steps(sim, 225);
     expect(fallen(sim, sim.units[0])).toBeGreaterThan(4);
   });
   it('broken elephants trample friends', () => {

@@ -56,7 +56,7 @@ for (const era of ERAS)
         });
         const ais = [new BattleAI(sim, 0), new BattleAI(sim, 1)];
         sim.start();
-        while (sim.phase !== 'over' && sim.time < 900) {
+        while (sim.phase !== 'over' && sim.time < 2400) {
           if (sim.tick % 20 === 0) for (const x of ais) x.update();
           sim.step();
           sim.events.length = 0;

@@ -20,7 +20,7 @@ function clash(a: Fighter, b: Fighter, seed: number, swap: boolean): number {
   sim.teleport(u, 0, 30, Math.PI);
   sim.teleport(v, 0, -30, 0);
   sim.start();
-  while (sim.phase !== 'over' && sim.time < 400) {
+  while (sim.phase !== 'over' && sim.time < 1000) {
     if (sim.tick % 40 === 0) {
       if (u.order.type === 'idle' && v.state === 'ready') sim.orderAttack(u, v, true);
       if (v.order.type === 'idle' && u.state === 'ready') sim.orderAttack(v, u, true);
