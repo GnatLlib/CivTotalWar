@@ -7,6 +7,8 @@ const SKIN = 0xc99a74,
   BREECHES = 0x5b4636;
 /** Heavy javelins, thrown once or twice before the swords come out. */
 const PILA = { range: 30, ammo: 2, reload: 3, mdmg: 12.5, scatter: 4 };
+/** Small engines stand closer than big ones, all in one row. */
+const SMALL_ENGINES = { files: 6, spacing: 4.2 };
 
 export const ROME = book({
   civ: 'rome',
@@ -213,7 +215,7 @@ export const ROME = book({
       charge: 10,
       morale: 74,
       traits: ['dauntless'],
-      desc: 'Old soldiers called back to the standards. They have seen it all, and strike where it hurts.',
+      desc: 'Old soldiers called back to the standards. They bring their own swords and fear nothing.',
     },
     {
       id: 'praetorians',
@@ -659,10 +661,9 @@ export const ROME = book({
       def: 24,
       armor: 20,
       dmg: 8,
-      charge: 20,
+      charge: 24,
       morale: 56,
-      vsCav: 4,
-      desc: 'Sons of rich families on their own horses. Brave enough, but they only guard the wings.',
+      desc: 'Sons of rich families on their own horses. They charge bravely and seldom stay for the rest.',
     },
     {
       id: 'extraordinarii',
@@ -690,10 +691,10 @@ export const ROME = book({
       def: 31,
       armor: 34,
       dmg: 8.5,
-      charge: 22,
+      charge: 20,
       morale: 66,
-      vsCav: 8,
-      desc: 'Picked horsemen of the allies. They hold their own against other riders longer than most.',
+      vsCav: 14,
+      desc: 'Picked allied horsemen who hunt other riders. A match for most cavalry, no danger to a firm line.',
     },
     {
       id: 'horse-sagittarii',
@@ -782,13 +783,14 @@ export const ROME = book({
         legs: SKIN,
         engine: 'scorpion',
       },
+      ...SMALL_ENGINES,
+      mdmg: 22,
       atk: 10,
       def: 8,
       armor: 15,
       dmg: 4,
       charge: 0,
       morale: 48,
-      mdmg: 22,
       desc: 'Small bolt throwers that pick men off one by one. Little use against walls.',
     },
     {
@@ -808,13 +810,13 @@ export const ROME = book({
         legs: SKIN,
         engine: 'ballista',
       },
+      mdmg: 44,
       atk: 10,
       def: 8,
       armor: 20,
       dmg: 4,
       charge: 0,
       morale: 50,
-      mdmg: 44,
       desc: 'Two-armed engines that throw flat, far and true. One bolt goes through several men.',
     },
     {
@@ -835,6 +837,7 @@ export const ROME = book({
         legs: SKIN,
         engine: 'scorpion',
       },
+      ...SMALL_ENGINES,
       range: 180,
       mdmg: 34,
       reload: 4.4,
@@ -1045,9 +1048,9 @@ export const ROME = book({
       line: 'hasta',
       tier: 2,
       tech: 'iron',
+      from: ['shod'],
       cls: ['spear'],
       add: { atk: 3, dmg: 0.5, vsCav: -1 },
-      from: ['shod'],
       desc: 'Wide iron heads for fighting men on foot. A little less sure against horses.',
     },
     {
@@ -1272,7 +1275,7 @@ export const ROME = book({
       cls: ['infantry', 'missile', 'cavalry'],
       lines: ['legion', 'guard', 'skirmish', 'horse'],
       not: ['accensi', 'horse-sagittarii'],
-      add: { ammo: 1, atk: 3, charge: 5 },
+      add: { ammo: 1, atk: 4, charge: 7 },
       mul: { mdmg: 1.15 },
       desc: 'A lead ball behind the shank drives it through shield and man.',
     },
@@ -1287,7 +1290,7 @@ export const ROME = book({
       cls: ['infantry', 'missile', 'cavalry'],
       lines: ['legion', 'guard', 'skirmish', 'horse'],
       not: ['accensi', 'horse-sagittarii'],
-      add: { ammo: 3, range: 12, atk: 3, charge: 4 },
+      add: { ammo: 3, range: 12, atk: 5, charge: 5 },
       desc: 'Five darts clipped behind each shield. Lighter than pila, and they fly much further.',
     },
 
@@ -1451,7 +1454,7 @@ export const ROME = book({
 
     {
       id: 'subarmalis',
-      name: 'Padded subarmalis',
+      name: 'Legion arming jackets',
       kind: 'armour',
       line: 'lorica',
       tier: 1,
@@ -1540,7 +1543,7 @@ export const ROME = book({
     },
     {
       id: 'manica',
-      name: 'Segmented manicae',
+      name: 'Arena arm guards',
       kind: 'armour',
       line: 'limbs',
       tier: 3,
@@ -1548,7 +1551,7 @@ export const ROME = book({
       from: ['greaves'],
       cls: ['infantry', 'spear'],
       add: { def: 2, atk: 1, armor: 3 },
-      desc: 'Banded guards for the sword arm, borrowed from the arena. Men strike more freely.',
+      desc: 'Banded plates for the sword arm, borrowed from gladiators. Men strike more freely.',
     },
     {
       id: 'browband',
