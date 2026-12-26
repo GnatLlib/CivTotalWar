@@ -1,5 +1,6 @@
 /** Raising, splitting and weighing up armies. */
 
+import { carriedPower } from '../../data/gear';
 import { UNITS } from '../../data/units';
 import type { Army, City, GameState, Regiment } from '../types';
 import { atSea, SEA_MP } from './naval';
@@ -45,8 +46,17 @@ export const marchMp = (a: Army): number =>
         : 3;
 /** Movement per turn where the army stands now. */
 export const maxMp = (s: GameState, a: Army): number => (atSea(s, a) ? SEA_MP : marchMp(a));
+/** Worked out once for each combination: the AI weighs up armies thousands of times a turn. */
+const CARRIED = new Map<string, number>();
+function carried(r: Regiment): number {
+  if (!r.equipment && !r.banner) return 1;
+  const key = `${r.type} ${r.equipment?.join() ?? ''} ${r.banner ?? ''}`;
+  let k = CARRIED.get(key);
+  if (k === undefined) CARRIED.set(key, (k = carriedPower(r.type, r)));
+  return k;
+}
 export const regPower = (r: Regiment): number =>
-  UNITS[r.type].power * (r.men / UNITS[r.type].men) * (1 + r.xp * 0.05);
+  UNITS[r.type].power * (r.men / UNITS[r.type].men) * (1 + r.xp * 0.05) * carried(r);
 export const armyPower = (a: Army): number =>
   a.regs.reduce((n, r) => n + regPower(r), 0) * (1 + a.general.level * 0.04);
 export const armyMen = (a: Army): number => a.regs.reduce((n, r) => n + r.men, 0);

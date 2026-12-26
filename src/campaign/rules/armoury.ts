@@ -1,10 +1,10 @@
 /** Equipping regiments, giving them banners and retraining them, all of it for gold in one of the nation's cities. */
 
 import { bannerOf, bannersFor, gearFor, gearOf, MAX_GEAR, type Banner, type Gear } from '../../data/gear';
-import { rosterOf } from '../../data/rosters';
+import { heirs, rosterOf } from '../../data/rosters';
 import { UNITS, type UnitDef } from '../../data/units';
 import type { Army, City, Faction, GameState, Regiment } from '../types';
-import { hasResource, SHORTAGE, unitCost } from './production';
+import { hasResource, lacksBuilding, SHORTAGE, unitCost } from './production';
 import { cityAt } from './state';
 
 /** Gold for each point of production a retrained regiment gains, and for the trouble. */
@@ -80,20 +80,27 @@ export function giveBanner(s: GameState, a: Army, r: Regiment, id: string): bool
   return true;
 }
 
-/** What the regiment can become: whatever grows from it in the nation's tree and has been researched. */
+/**
+ * What the regiment can become with what its nation knows: whatever grows from it in the nation's tree, or for
+ * a common regiment the national ones most like it.
+ */
 export function retrainOffers(s: GameState, a: Army, r: Regiment): Offer<UnitDef>[] {
   const f = s.factions[a.owner],
-    city = armouryAt(s, a);
-  return rosterOf(f.civ)
-    .filter((d) => d.from?.includes(r.type) && knows(f, d))
-    .map((d) => {
-      const price = city
-          ? unitCost(s, city, d)
-          : d.cost * (d.needs && !hasResource(s, f.id, d.needs) ? 1 + SHORTAGE : 1),
-        cost = Math.round(Math.max(0, price - UNITS[r.type].cost) * RETRAIN.perProduction + RETRAIN.fee),
-        missing = city && d.building && !city.buildings.includes(d.building) ? `Needs a ${d.building}` : '';
-      return { item: d, cost, why: poor(s, a, cost) || missing };
-    });
+    city = armouryAt(s, a),
+    old = UNITS[r.type];
+  const next = old.civ
+    ? rosterOf(f.civ).filter((d) => d.from?.includes(r.type) && knows(f, d))
+    : heirs(r.type, f.civ, f.techs);
+  return next.map((d) => {
+    // Whatever makes regiments cheaper or dearer here does the same for the step from one to the other.
+    const rate = city
+        ? unitCost(s, city, d) / d.cost
+        : d.needs && !hasResource(s, f.id, d.needs)
+          ? 1 + SHORTAGE
+          : 1,
+      cost = Math.round(Math.max(0, d.cost - old.cost) * rate * RETRAIN.perProduction + RETRAIN.fee);
+    return { item: d, cost, why: poor(s, a, cost) || (city ? lacksBuilding(city, d) : '') };
+  });
 }
 /** The regiment keeps its experience, its share of men and whatever still suits it. The army loses the turn. */
 export function retrain(s: GameState, a: Army, r: Regiment, type: string): boolean {

@@ -1,5 +1,6 @@
 /** Path finding, zones of control and marching. */
 
+import { starter } from '../../data/rosters';
 import { TECH } from '../../data/techs';
 import { TERRAIN } from '../../data/terrain';
 import { ARMY_CAP } from '../../data/units';
@@ -375,8 +376,9 @@ function enterTile(s: GameState, a: Army): void {
       f.progress[f.research] = (f.progress[f.research] ?? 0) + 25;
       if (f.human) log(s, `Old tablets speed your work on ${TECH[f.research].name}.`, 'good', a.tile);
     } else if (a.kind === 'army' && a.regs.length < ARMY_CAP) {
-      a.regs.push(makeReg(s, 'warband', 1));
-      if (f.human) log(s, 'Exiles in the ruins join your army as a Warband.', 'good', a.tile);
+      const exiles = starter(f.civ);
+      a.regs.push(makeReg(s, exiles.id, 1));
+      if (f.human) log(s, `Exiles in the ruins join your army: ${exiles.name}.`, 'good', a.tile);
     } else {
       f.gold += 40;
       if (f.human) log(s, 'Your people find 40 gold in the ruins.', 'good', a.tile);
