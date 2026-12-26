@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SQ3 } from '../core/hex';
 import { clamp, fbm, makeNoise, smooth } from '../core/noise';
+import { starter } from '../data/rosters';
 import { TERRAIN, type ImprovementId, type ResourceId } from '../data/terrain';
 import { FigureBatch } from '../gfx/figures';
 import { detailTexture, disposeScene, GeoBuilder, rayGround } from '../gfx/geo';
@@ -856,7 +857,12 @@ export class CampaignView {
       // A merged army no longer exists in the state but should still be seen arriving.
       m.ghost = this.s.armies.includes(a)
         ? null
-        : { ...a, regs: a.regs.length ? a.regs : [{ id: 0, type: 'warband', men: 1, xp: 0 }] };
+        : {
+            ...a,
+            regs: a.regs.length
+              ? a.regs
+              : [{ id: 0, type: starter(civOf(this.s, a.owner).id).id, men: 1, xp: 0 }],
+          };
     });
   }
   private batch(t: string): FigureBatch {

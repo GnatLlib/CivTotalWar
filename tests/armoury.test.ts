@@ -123,7 +123,7 @@ describe('raising regiments', () => {
         n = l.reduce((k, d) => k + d.power, 0);
       expect(l.every((d) => d.civ === civ && !d.tech && !d.needs)).toBe(true);
       expect(l.filter((d) => d.cls === 'infantry').length).toBeGreaterThanOrEqual(l.length / 2);
-      expect(Math.abs(n - 40), `${civ}: ${n}`).toBeLessThanOrEqual(4);
+      expect(Math.abs(n - 43), `${civ}: ${n}`).toBeLessThanOrEqual(3);
     }
   });
 
