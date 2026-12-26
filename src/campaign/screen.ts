@@ -35,6 +35,7 @@ import {
 } from './rules';
 import { endTurn } from './turn';
 import type { Army, Encounter, GameState, MoveResult } from './types';
+import { openArmoury } from './ui/armoury';
 import { armyPanel, found, rest } from './ui/army-panel';
 import { autoReport, preBattle } from './ui/battle-dialogs';
 import { cityPanel } from './ui/city-panel';
@@ -67,6 +68,7 @@ export class CampaignScreen implements CampaignUi {
   private hover = -1;
   busy = false;
   tab: 'unit' | 'building' = 'unit';
+  showOlder = false;
   private mapT = 0;
   private logSeen = 0;
   adviceOff = localStorage.getItem('hexarch.advice') === 'off';
@@ -525,6 +527,13 @@ export class CampaignScreen implements CampaignUi {
         case 'KeyC': {
           const c = mine && cityAt(this.s, mine.tile);
           if (c) this.select({ kind: 'city', id: c.id });
+          break;
+        }
+        case 'KeyR': {
+          // From the city panel it serves the garrison.
+          const c = this.sel?.kind === 'city' ? cityById(this.s, this.sel.id) : null,
+            host = mine ?? (c?.owner === 0 ? armyAt(this.s, c.tile) : null);
+          if (host?.kind === 'army') openArmoury(this, host);
           break;
         }
         case 'KeyT':

@@ -1,8 +1,9 @@
 /** Research, recruiting, building and buying. */
 
 import { BUILDING, BUILDINGS, type BuildingDef } from '../../data/buildings';
+import { rosterOf } from '../../data/rosters';
 import { TECHS, TECH } from '../../data/techs';
-import { ARMY_CAP, RECRUITABLE, UNITS, type UnitDef } from '../../data/units';
+import { ARMY_CAP, UNITS, type UnitDef } from '../../data/units';
 import type { City, Faction, GameState, QueueItem, Regiment } from '../types';
 import { spawn } from './armies';
 import { armyAt, civilianAt, civOf, tileFaction } from './state';
@@ -40,24 +41,46 @@ export function unitCost(s: GameState, c: City, def: UnitDef): number {
   if (def.needs && !hasResource(s, c.owner, def.needs)) k += SHORTAGE;
   return Math.round(def.cost * k);
 }
+/** Whether there still is such a thing. A saved campaign may ask for what later versions have dropped. */
+export const isKnown = (it: QueueItem): boolean =>
+  it.kind === 'building' ? it.id in BUILDING : it.id === 'settler' || it.id === 'scout' || it.id in UNITS;
 export function itemCost(s: GameState, c: City, it: QueueItem): number {
+  if (!isKnown(it)) return 0;
   if (it.kind === 'building') return BUILDING[it.id].cost;
   if (it.id === 'settler') return SETTLER_COST;
   if (it.id === 'scout') return SCOUT_COST;
   return unitCost(s, c, UNITS[it.id]);
 }
 export const itemName = (it: QueueItem): string =>
-  it.kind === 'building'
-    ? BUILDING[it.id].name
-    : it.id === 'settler'
-      ? 'Settlers'
-      : it.id === 'scout'
-        ? 'Scouts'
-        : UNITS[it.id].name;
+  !isKnown(it)
+    ? 'Something forgotten'
+    : it.kind === 'building'
+      ? BUILDING[it.id].name
+      : it.id === 'settler'
+        ? 'Settlers'
+        : it.id === 'scout'
+          ? 'Scouts'
+          : UNITS[it.id].name;
+/** What the nation has the knowledge to raise. Some of it also takes a building: see `whyNotRaise`. */
 export function availableUnits(s: GameState, f: number): UnitDef[] {
-  const t = s.factions[f].techs;
-  return RECRUITABLE.filter((d) => !d.tech || t.includes(d.tech));
+  const { civ, techs } = s.factions[f];
+  return rosterOf(civ).filter((d) => d.recruitable && (!d.tech || techs.includes(d.tech)));
 }
+/** The building a regiment still lacks in this city, in words for the player, or an empty string. */
+export function lacksBuilding(c: City, d: UnitDef): string {
+  if (!d.building || c.buildings.includes(d.building)) return '';
+  const name = BUILDING[d.building].name.toLowerCase();
+  return `Needs ${name.endsWith('s') ? '' : 'a '}${name}`;
+}
+/** Why this city cannot raise the regiment, in words for the player, or an empty string. */
+export function whyNotRaise(s: GameState, c: City, d: UnitDef): string {
+  const { civ, techs } = s.factions[c.owner];
+  if (!d.recruitable || !rosterOf(civ).includes(d)) return `${civOf(s, c.owner).name} does not raise them`;
+  return d.tech && !techs.includes(d.tech) ? `Needs ${TECH[d.tech].name}` : lacksBuilding(c, d);
+}
+/** What this city can raise now. */
+export const raisable = (s: GameState, c: City): UnitDef[] =>
+  availableUnits(s, c.owner).filter((d) => !lacksBuilding(c, d));
 export function availableBuildings(s: GameState, c: City): BuildingDef[] {
   const t = s.factions[c.owner].techs;
   return BUILDINGS.filter(
@@ -85,13 +108,14 @@ export function buyItem(s: GameState, c: City): boolean {
 }
 /** Items can finish but have nowhere to go (full garrison) or need a bigger city. */
 export function canComplete(s: GameState, c: City, it: QueueItem): boolean {
-  if (it.kind === 'building') return true;
+  if (it.kind === 'building' || !isKnown(it)) return true;
   if (it.id === 'settler') return c.pop >= 2 && !civilianAt(s, c.tile);
   if (it.id === 'scout') return !civilianAt(s, c.tile);
   const a = armyAt(s, c.tile);
   return !a || a.regs.length < ARMY_CAP;
 }
 export function completeItem(s: GameState, c: City, it: QueueItem): void {
+  if (!isKnown(it)) return;
   if (it.kind === 'building') {
     c.buildings.push(it.id);
     return;

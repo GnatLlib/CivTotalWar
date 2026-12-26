@@ -5,8 +5,10 @@ import { detailTexture, disposeScene, GeoBuilder, rayGround } from '../gfx/geo';
 import { CameraRig } from '../gfx/rig';
 import { standard } from '../gfx/standards';
 import { FIELD_D, FIELD_W } from './field';
+import { footprint, isElephant, levels, STONE, weaponOf } from './kinds';
 import { ALIVE, DEAD, DT, FLED, type BattleSim, type BUnit } from './sim';
 import { unseen } from './stealth';
+import { shootsMoving } from './traits';
 import type { Biome } from './types';
 
 const LOOK: Record<
@@ -62,6 +64,10 @@ const LOOK: Record<
 const STUCK = 1400;
 const DUST = 700;
 
+/** Scale of the ring under one fighter. */
+const markSize = (u: BUnit): number =>
+  u.def.cls === 'siege' ? 4 : u.def.cls === 'cavalry' ? footprint(u.def) * 2.07 : 1;
+
 export class BattleView {
   readonly scene = new THREE.Scene();
   readonly rig: CameraRig;
@@ -69,6 +75,8 @@ export class BattleView {
   private readonly slot: Int32Array;
   private readonly phase: Float32Array;
   private readonly ready: Float32Array;
+  /** Width and length of what each regiment shoots, beside an arrow. */
+  private readonly missile: [number, number][];
   private readonly rand: Float32Array;
   private readonly rings: THREE.InstancedMesh;
   private readonly ghosts: THREE.InstancedMesh;
@@ -137,6 +145,16 @@ export class BattleView {
     // Soldiers
     const n = sim.n,
       counts = new Map<string, number>();
+    this.missile = sim.units.map(({ def: d }) => {
+      const w = weaponOf(d);
+      return d.cls === 'siege'
+        ? [2.4, 2]
+        : w === 'sling'
+          ? [1.1, 0.12]
+          : w === 'javelin'
+            ? [1.2, 1.5]
+            : [1, 1];
+    });
     this.slot = new Int32Array(n);
     this.phase = new Float32Array(n);
     this.ready = new Float32Array(n);
@@ -542,6 +560,10 @@ export class BattleView {
     if (d < 60) this.shake = Math.max(this.shake, 0.28 * (1 - d / 60));
   }
 
+  boltHit(x: number, z: number): void {
+    for (let k = 0; k < 3; k++) this.puff(x, this.ground(x, z) + 0.3, z, 1.5, 1.6);
+  }
+
   // ---------- per frame ----------
 
   setMarks(marks: { unit: BUnit; color: number }[]): void {
@@ -550,7 +572,7 @@ export class BattleView {
       c = new THREE.Color();
     for (const { unit: u, color } of marks) {
       c.setHex(color);
-      const sc = u.def.cls === 'cavalry' ? 1.9 : u.def.cls === 'siege' ? 4 : 1;
+      const sc = markSize(u);
       for (let i = u.start; i < u.start + u.count; i++) {
         if (s.st[i] !== ALIVE) continue;
         this.tmp.position.set(s.px[i], this.ground(s.px[i], s.pz[i]) + 0.09, s.pz[i]);
@@ -592,15 +614,18 @@ export class BattleView {
         d = u.def;
       const cav = d.cls === 'cavalry',
         siege = d.cls === 'siege',
-        stride = cav ? 1.15 : siege ? 0 : 2.5;
-      const atkLen = siege ? 5 : d.cls === 'missile' ? 1.4 : 0.85;
+        // Long legs take fewer steps.
+        tall = isElephant(d),
+        stride = tall ? 0.75 : cav ? 1.15 : siege ? 0 : 2.5;
+      const atkLen = siege ? 5 : d.cls === 'missile' || (d.range > 0 && u.melee <= 0) ? 1.4 : 0.85;
       const wantReady =
         u.state === 'ready' &&
-        (u.melee > 0 || u.near < (d.reach > 3 ? 40 : 16) || (d.range > 0 && u.shoot >= 0 && !u.moving))
+        (u.melee > 0 ||
+          u.near < (d.reach > 3 ? 40 : 16) ||
+          (d.range > 0 && u.shoot >= 0 && (!u.moving || shootsMoving(u))))
           ? 1
           : 0;
-      const canted =
-        d.id === 'cataphracts' || d.id === 'horsemen' ? (u.charge > 0.5 ? 1 : wantReady) : wantReady;
+      const canted = levels(d) && u.charge > 0.5 ? 1 : wantReady;
       const gone = unseen(s, u);
       const dusty = simDt > 0 && cav && u.moving && !gone && this.sim.setup.biome !== 'snow';
       for (let i = u.start; i < u.start + u.count; i++) {
@@ -618,7 +643,7 @@ export class BattleView {
         const v = st === DEAD ? 0 : Math.hypot(s.vx[i], s.vz[i]);
         this.phase[i] += v * stride * simDt;
         this.ready[i] += (canted - this.ready[i]) * Math.min(1, dt * 5);
-        const move = Math.min(1.25, v / (cav ? 4.5 : 2.3));
+        const move = Math.min(1.25, v / (tall ? 3.6 : cav ? 4.5 : 2.3));
         const fall =
           st === DEAD
             ? Math.min(1, s.dead[i] / 0.55)
@@ -639,7 +664,8 @@ export class BattleView {
           this.ready[i],
           this.rand[i],
         );
-        if (dusty && v > 5 && Math.random() < 0.02) this.puff(x, f.height(x, z) + 0.3, z, 1.8);
+        if (dusty && v > 5 && Math.random() < 0.02 * u.bulk)
+          this.puff(x, f.height(x, z) + 0.3, z, 1.8 + (u.bulk - 1) * 0.5);
       }
     }
     for (const b of this.batches.values()) b.commit();
@@ -656,7 +682,9 @@ export class BattleView {
       g.visible = !unseen(s, u);
       g.position.x += (x - g.position.x) * follow;
       g.position.z += (z - g.position.z) * follow;
-      g.position.y = this.ground(g.position.x, g.position.z) + (u.def.cls === 'cavalry' ? 0.8 : 0);
+      g.position.y =
+        this.ground(g.position.x, g.position.z) +
+        (isElephant(u.def) ? 2.6 : u.def.cls === 'cavalry' ? 0.8 : 0);
       g.rotation.y = this.rig.yaw + Math.sin(now * 1.7 + i) * 0.18;
     });
 
@@ -676,12 +704,16 @@ export class BattleView {
       const p = at(t);
       m.position.set(...p);
       m.scale.setScalar(1);
-      if (q.stone[i]) {
+      if (q.kind[i] === STONE) {
         if (kb >= 80) continue;
         m.rotation.set(t * 9, t * 5, 0);
         m.updateMatrix();
         this.stones.setMatrixAt(kb++, m.matrix);
       } else {
+        if (q.from[i] >= 0) {
+          const [w, l] = this.missile[q.from[i]];
+          m.scale.set(w, w, l);
+        }
         m.lookAt(...at(t2));
         m.updateMatrix();
         this.arrows.setMatrixAt(ka++, m.matrix);

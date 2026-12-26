@@ -49,6 +49,9 @@
 .army-col li b {
   margin-left: auto;
 }
+.army-col .carried {
+  flex-wrap: wrap;
+}
 .powerbar {
   height: 12px;
   background: var(--b);
@@ -130,16 +133,16 @@ tr.dead {
   position: relative;
   margin: 0 auto;
 }
-.tree svg {
+.tree > div > svg {
   position: absolute;
   inset: 0;
 }
-.tree path {
+.tree > div > svg path {
   fill: none;
   stroke: var(--line);
   stroke-width: 2;
 }
-.tree path.on {
+.tree > div > svg path.on {
   stroke: var(--patina);
 }
 button.tech {
@@ -155,15 +158,44 @@ button.tech {
 button.tech b {
   font: 400 17px/1.1 var(--display);
 }
-button.tech span {
+button.tech > span {
   font-size: 13.5px;
   line-height: 1.2;
   color: var(--dim);
   margin-top: 3px;
 }
 button.tech small {
+  display: flex;
+  justify-content: space-between;
   margin-top: auto;
   font-size: 13px;
+}
+button.tech .tech-army {
+  display: flex;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--gold);
+  white-space: nowrap;
+}
+button.tech .tech-army .ic {
+  margin-right: 2px;
+}
+.tech-list {
+  margin-top: 5px;
+}
+.tech-list > div {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  line-height: 1.25;
+}
+.tech-list b {
+  font-weight: 500;
+}
+.tech-list small {
+  display: block;
+  color: var(--dim);
 }
 button.tech.done {
   background: #1f463f;
@@ -184,6 +216,7 @@ button.tech.now {
 }
 button.tech.locked {
   opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @media (max-width: 720px) {

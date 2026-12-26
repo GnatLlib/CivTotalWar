@@ -2,12 +2,15 @@
 
 import { audio } from '../../audio';
 import type { BattleOutcome, BattleSetup } from '../../battle/types';
+import type { Banner, Gear } from '../../data/gear';
 import { UNITS } from '../../data/units';
-import { h, hex } from '../../ui/dom';
+import { h, hex, tooltip } from '../../ui/dom';
 import { unitIcon } from '../../ui/icons';
 import { modal } from '../../ui/modal';
 import { odds } from '../encounter';
 import type { CampaignUi } from './context';
+import { carriedBy } from './regiment-facts';
+import { carriedIcons, regimentTip } from './regiment-view';
 
 export function preBattle(
   ui: CampaignUi,
@@ -30,9 +33,10 @@ export function preBattle(
   audio.play('horn', 0.7);
   const col = (i: 0 | 1): HTMLElement => {
     const sd = setup.sides[i],
-      groups = new Map<string, { n: number; men: number }>();
+      groups = new Map<string, { n: number; men: number; carried: Set<Gear | Banner> }>();
     for (const u of sd.units) {
-      const g = groups.get(u.type) ?? { n: 0, men: 0 };
+      const g = groups.get(u.type) ?? { n: 0, men: 0, carried: new Set() };
+      for (const x of carriedBy(u.type, u)) g.carried.add(x);
       g.n++;
       g.men += u.men;
       groups.set(u.type, g);
@@ -46,12 +50,16 @@ export function preBattle(
         'ul',
         {},
         ...[...groups].map(([t, g]) =>
-          h(
-            'li',
-            {},
-            h('span', { html: unitIcon(t) }),
-            h('span', {}, `${g.n > 1 ? `${g.n} × ` : ''}${UNITS[t].name}`),
-            h('b.num', {}, g.men),
+          tooltip(
+            h(
+              'li',
+              {},
+              h('span', { html: unitIcon(t) }),
+              h('span', {}, `${g.n > 1 ? `${g.n} × ` : ''}${UNITS[t].name}`),
+              carriedIcons([...g.carried]),
+              h('b.num', {}, g.men),
+            ),
+            () => regimentTip(UNITS[t], [...g.carried], []),
           ),
         ),
       ),
@@ -61,7 +69,7 @@ export function preBattle(
     landing
       ? `${me === 0 ? 'Your' : 'Enemy'} troops wade ashore: no weight in the charge, fewer arrows, lower morale.`
       : '',
-    setup.city?.walls ? 'Walls: break the gates, or bring catapults.' : '',
+    setup.city?.walls ? 'Walls: break the gates, or bring siege engines.' : '',
     setup.hills && !setup.city ? 'The defender holds the high ground.' : '',
     setup.forest && !setup.city ? 'Woods slow cavalry, shelter men from arrows and can hide an ambush.' : '',
   ]

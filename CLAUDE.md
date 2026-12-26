@@ -28,6 +28,10 @@ per port.
 | Shared   | `src/data/`, `src/ui/`, `src/main.ts`      | Unit, tech, building and nation tables; DOM helpers and menus; wiring |
 |          | `src/battle/types.ts`, `campaign/types.ts` | The contracts between lanes                                           |
 
+Each nation's regiments, equipment and banners are one file in `src/data/armies/`. Strength, cost and upkeep are worked
+out from the figures by `src/data/rating.ts`; `tests/armies.test.ts` holds every nation to the bands in `tiers.ts`. After
+changing figures or battle rules, `node tools/run.mjs nations 3` plays the nations' ready-made armies against each other.
+
 `src/styles/` has one file per screen, plus `base.css` and `components.css` for shared pieces.
 
 ## Rules that keep the code sound

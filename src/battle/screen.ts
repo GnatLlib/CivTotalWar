@@ -2,13 +2,16 @@ import * as THREE from 'three';
 import { audio } from '../audio';
 import { clamp } from '../core/noise';
 import type { Banner, Gear } from '../data/gear';
+import { TRAITS } from '../data/traits';
 import { clearTips, h, hex, tooltip } from '../ui/dom';
 import { effects, iconOf } from '../ui/gear-facts';
 import { icon, unitIcon } from '../ui/icons';
 import { BattleAI } from './ai';
 import { FIELD_D, FIELD_W } from './field';
+import { extraGirth, fightsHand, footprint, headcount, isElephant } from './kinds';
 import { ALIVE, angleTo, BattleSim, DT, HOME, type BUnit, type Formation } from './sim';
 import { unseen } from './stealth';
+import { amok } from './traits';
 import type { BattleOutcome, BattleSetup } from './types';
 import { BattleView } from './view';
 
@@ -28,6 +31,8 @@ interface Card {
 }
 
 const carried = (u: BUnit): (Gear | Banner)[] => [...u.gear, ...(u.banner ? [u.banner] : [])];
+
+const traitsOf = (u: BUnit): { name: string; desc: string }[] => (u.def.traits ?? []).map((t) => TRAITS[t]);
 
 /** A live battle: runs the simulation, takes player orders and draws the HUD. */
 export class BattleScreen {
@@ -199,6 +204,7 @@ export class BattleScreen {
       tooltip(el, () => [
         h('b', {}, u.name),
         h('div', {}, u.def.desc),
+        ...traitsOf(u).map((t) => h('div', {}, h('b', {}, `${t.name}: `), t.desc)),
         ...carried(u).map((g) =>
           h(
             'div',
@@ -333,7 +339,9 @@ export class BattleScreen {
         'fire',
         'Fire at will',
         'F',
-        'Shoot any enemy in range. Turn it off to keep archers hidden in the woods.',
+        us.some((u) => u.def.range && fightsHand(u.def))
+          ? 'Shoot any enemy in range. Turn it off and regiments that can also fight charge when you order an attack.'
+          : 'Shoot any enemy in range. Turn it off to keep archers hidden in the woods.',
         every((u) => !u.def.range || u.fireAtWill),
         () => this.cmd('fire'),
       );
@@ -417,6 +425,7 @@ export class BattleScreen {
     if (u.melee > 0) return u.morale < 18 ? 'Wavering' : u.shock > 0 ? 'Ambushed' : 'Fighting';
     if (u.hidden) return u.moving ? 'Hidden, moving' : 'Hidden';
     if (u.shoot >= 0 || (u.order.type === 'breach' && !u.moving)) return 'Shooting';
+    if (u.retreat) return 'Giving ground';
     if (u.moving)
       return u.order.type === 'attack'
         ? u.charge > 0.5
@@ -472,7 +481,7 @@ export class BattleScreen {
           'dl',
           {},
           row('Status', this.describe(show)),
-          row('Men', `${show.alive} of ${show.men0}`),
+          row(headcount(show.def), `${show.alive} of ${show.men0}`),
           row('Morale', mor),
           row('Stamina', tired),
           row('Kills', show.kills),
@@ -487,6 +496,13 @@ export class BattleScreen {
               'ul',
               { 'aria-label': 'Carries' },
               ...carried(show).map((g) => h('li', {}, h('span', { html: icon(iconOf(g)) }), g.name)),
+            )
+          : '',
+        show.def.traits?.length
+          ? h(
+              'ul',
+              { 'aria-label': 'Traits' },
+              ...traitsOf(show).map((t) => h('li', {}, h('span', {}, h('strong', {}, t.name), ` ${t.desc}`))),
             )
           : '',
       );
@@ -682,7 +698,7 @@ export class BattleScreen {
     for (let i = 0; i < s.n; i++) {
       if (s.st[i] !== ALIVE || (foeOnly && s.units[s.unit[i]].side === this.me)) continue;
       if (this.unseen(s.unit[i])) continue;
-      const d = Math.hypot(s.px[i] - p.x, s.pz[i] - p.z);
+      const d = Math.hypot(s.px[i] - p.x, s.pz[i] - p.z) - extraGirth(s.units[s.unit[i]].def);
       if (d < bd) {
         bd = d;
         best = s.unit[i];
@@ -713,7 +729,7 @@ export class BattleScreen {
       const v = new THREE.Vector3(),
         s = this.sim;
       for (const u of this.mine())
-        for (let i = u.start; i < u.start + u.count; i += 3) {
+        for (let i = u.start; i < u.start + u.count; i += u.count > 20 ? 3 : 1) {
           if (s.st[i] !== ALIVE) continue;
           v.set(s.px[i], this.view.ground(s.px[i], s.pz[i]) + 1, s.pz[i]).project(this.camera);
           const sx = ((v.x + 1) / 2) * window.innerWidth,
@@ -786,7 +802,7 @@ export class BattleScreen {
         pts.push({
           x: p.x - c * lat + s * fwd,
           z: p.z + s * lat + c * fwd,
-          s: p.u.def.cls === 'cavalry' ? 1.8 : p.u.def.cls === 'siege' ? 3.5 : 1,
+          s: p.u.def.cls === 'siege' ? 3.5 : p.u.def.cls === 'cavalry' ? footprint(p.u.def) * 1.95 : 1,
         });
     }
     this.view.setGhosts(pts, ok ? GHOST : HOVER_FOE);
@@ -879,7 +895,7 @@ export class BattleScreen {
         el.style.display = 'none';
         continue;
       }
-      const lift = (u.def.cls === 'cavalry' ? 7 : 6) + (u.banner ? 1.2 : 0);
+      const lift = (isElephant(u.def) ? 9 : u.def.cls === 'cavalry' ? 7 : 6) + (u.banner ? 1.2 : 0);
       v.set(u.cx, this.view.ground(u.cx, u.cz) + lift, u.cz).project(this.camera);
       if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) {
         el.style.display = 'none';
@@ -919,6 +935,10 @@ export class BattleScreen {
           audio.play('thud', this.near(e.x, e.z), 60);
           this.view.stoneHit(e.x, e.z);
           break;
+        case 'bolt':
+          audio.play('arrow', this.near(e.x, e.z), 60);
+          this.view.boltHit(e.x, e.z);
+          break;
         case 'charge':
           audio.play('charge', this.near(e.x, e.z), 250);
           for (let k = 0; k < 12; k++)
@@ -942,7 +962,9 @@ export class BattleScreen {
           const u = this.sim.units[e.unit],
             m = u.side === this.me;
           this.say(
-            `${m ? 'Your' : 'Enemy'} ${u.name} ${u.state === 'shattered' ? 'shatter' : 'break and run'}.`,
+            amok(u)
+              ? `${m ? 'Your' : 'Enemy'} ${u.name} run amok.`
+              : `${m ? 'Your' : 'Enemy'} ${u.name} ${u.state === 'shattered' ? 'shatter' : 'break and run'}.`,
             m ? 'bad' : 'good',
           );
           if (m) audio.play('lose', 0.25, 4000);

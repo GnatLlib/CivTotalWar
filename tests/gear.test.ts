@@ -5,6 +5,8 @@ import type { BattleSetup } from '../src/battle/types';
 import { odds } from '../src/campaign/encounter';
 import { CIV, CIVS } from '../src/data/civs';
 import {
+  ALL_BANNERS,
+  ALL_GEAR,
   BANNERS,
   bannersFor,
   equipped,
@@ -12,10 +14,10 @@ import {
   gearFor,
   gearOf,
   MAX_GEAR,
-  type Banner,
   type Gear,
 } from '../src/data/gear';
-import { UNITS, type UnitDef } from '../src/data/units';
+import { standIn } from '../src/data/rosters';
+import { COMMON, UNITS, type UnitDef } from '../src/data/units';
 import { effects } from '../src/ui/gear-facts';
 import {
   addRegiment,
@@ -37,7 +39,6 @@ import {
 import { run, setup, side } from './battle-kit';
 import { carry } from './gear-kit';
 
-const item = (id: string): Gear | Banner => [...GEAR, ...BANNERS].find((g) => g.id === id)!;
 describe('the table', () => {
   it('has unique ids, a price or a limit on everything, and something for every regiment', () => {
     const ids = [...GEAR, ...BANNERS].map((g) => g.id);
@@ -55,6 +56,22 @@ describe('the table', () => {
       expect(gearFor(d.id).length, d.name).toBeGreaterThan(1);
       expect(bannersFor(d.id).length > 0, d.name).toBe(d.cls !== 'siege');
     }
+  });
+
+  it('describes every nation’s equipment and banners in readable figures', () => {
+    for (const g of [...ALL_GEAR, ...ALL_BANNERS]) {
+      const e = effects(g);
+      expect(
+        e.some((x) => x.good),
+        g.id,
+      ).toBe(true);
+      // A change too small to show would read '+0'.
+      for (const { text } of e) expect(text, g.id).toMatch(/^[+−](?!0%? )\d+(\.[1-9])?%? [a-z]/);
+    }
+    const one = (add: Gear['add'], mul?: Gear['mul']): string[] =>
+      effects({ id: '', name: '', desc: '', cls: [], add, mul }).map((x) => x.text);
+    expect(one({ dmg: 0.3, atk: 4.5, def: 2 })).toEqual(['+0.3 damage', '+4.5 attack', '+2 defence']);
+    expect(one({ ap: 0.15 }, { run: 0.95 })).toEqual(['+15% piercing', '−5% speed']);
   });
 
   it('offers only what suits the regiment', () => {
@@ -103,8 +120,8 @@ describe('without upgrades', () => {
       expect(equipped(type, {})).toBe(UNITS[type]);
       expect(equipped(type, { equipment: [], banner: '' })).toBe(UNITS[type]);
       expect(equipped(type, { equipment: ['nonsense'], banner: 'nonsense' })).toBe(UNITS[type]);
-      expect(UNITS[type].tire).toBe(1);
     }
+    for (const d of COMMON) expect(d.tire).toBe(1);
   });
 
   it('a battle and its odds do not change', () => {
@@ -209,32 +226,46 @@ describe('banners', () => {
 
 describe('on the setup screen', () => {
   const build = (list: string[]): QuickPlan =>
-    list.reduce((q, t) => addRegiment(q, 0, t), clearArmy(newPlan(), 0));
+    list.reduce((q, t) => addRegiment(q, 0, mine(t)), clearArmy(newPlan(), 0));
+  /** Rome's match for a common regiment, and its pieces of one kind. */
+  const mine = (type: string): string => standIn(type, 'rome')!;
+  const pieces = (type: string, kind: Gear['kind']): Gear[] =>
+    gearFor(mine(type)).filter((g) => g.kind === kind);
   const extras = (p: QuickPlan): (RegimentExtras | undefined)[] => p.sides[0].regiments.map((r) => r.extras);
 
   it('takes up, swaps and lays down equipment within the limit', () => {
     let p = build(['swordsmen']);
-    const take = (id: string): (string[] | undefined)[] => {
-      p = toggleGear(p, 0, p.sides[0].regiments[0], item(id) as Gear);
+    const take = (g: Gear): (string[] | undefined)[] => {
+      p = toggleGear(p, 0, p.sides[0].regiments[0], g);
       return extras(p).map((e) => e?.equipment);
     };
-    expect(take('axes')).toEqual([['axes']]);
-    expect(take('hammers')).toEqual([['hammers']]);
-    expect(take('mail')).toEqual([['hammers', 'mail']]);
+    const [axes, hammers] = pieces('swordsmen', 'weapon'),
+      [mail] = pieces('swordsmen', 'armour'),
+      [shields] = pieces('swordsmen', 'shield');
+    expect(take(axes)).toEqual([[axes.id]]);
+    expect(take(hammers)).toEqual([[hammers.id]]);
+    expect(take(mail)).toEqual([[hammers.id, mail.id]]);
     const full = p;
-    expect(take('shields')).toEqual([['hammers', 'mail']]);
+    expect(take(shields)).toEqual([[hammers.id, mail.id]]);
     expect(p).toBe(full);
-    expect(take('axes')).toEqual([['mail', 'axes']]);
-    take('axes');
-    expect(take('mail')).toEqual([undefined]);
+    expect(take(axes)).toEqual([[mail.id, axes.id]]);
+    take(axes);
+    expect(take(mail)).toEqual([undefined]);
     expect(MAX_GEAR).toBe(2);
   });
 
   it('copies what a regiment carries, and refuses what it cannot', () => {
     const p = build(['archers']),
       id = p.sides[0].regiments[0].id;
-    const q = setExtras(p, 0, id, { equipment: ['bodkins', 'axes', 'mail'], banner: 'dread', xp: 2 });
-    const want = { xp: 2, equipment: ['bodkins', 'mail'], banner: 'dread' };
+    const [bodkins] = pieces('archers', 'ammunition'),
+      [mail] = pieces('archers', 'armour'),
+      [sword] = pieces('swordsmen', 'weapon');
+    const q = setExtras(p, 0, id, {
+      equipment: [bodkins.id, sword.id, mail.id],
+      banner: 'dread',
+      xp: 2,
+    });
+    const want = { xp: 2, equipment: [bodkins.id, mail.id], banner: 'dread' };
     expect(extras(q)).toEqual([want]);
     const twice = duplicate(q, 0, id);
     expect(extras(twice)).toEqual([want, want]);
@@ -249,11 +280,14 @@ describe('on the setup screen', () => {
 
   it('shows the figures the battle uses', () => {
     for (const c of CIVS)
-      for (const type of ['archers', 'horsemen', 'spearmen', 'catapults'])
+      for (const type of ['archers', 'horsemen', 'spearmen', 'catapults'].map((t) => standIn(t, c.id)!))
         for (const g of [...gearFor(type), ...bannersFor(type)]) {
           let p = clearArmy(newPlan(c.id), 0);
           p = addRegiment(p, 0, type);
-          p = setExtras(p, 0, p.sides[0].regiments[0].id, { ...carry(g.id), xp: 3 });
+          p = setExtras(p, 0, p.sides[0].regiments[0].id, {
+            ...('kind' in g ? { equipment: [g.id] } : { banner: g.id }),
+            xp: 3,
+          });
           const s = toBattleSetup(p, 1),
             sim = new BattleSim(s),
             [u] = sim.units,
@@ -262,7 +296,7 @@ describe('on the setup screen', () => {
           expect(sim.range(u)).toBe(shown.range);
           expect(u.maxAmmo).toBe(shown.ammo);
           expect(sim.baseMorale(u)).toBe(shown.morale);
-          expect(u.def.charge * s.sides[0].mods.chargeMul).toBe(shown.charge);
+          expect(u.def.charge * s.sides[0].mods.chargeMul).toBeCloseTo(shown.charge);
           expect([u.def.atk + 6, u.def.def + 6]).toEqual([shown.atk, shown.def]);
           for (const k of ['armor', 'ap', 'dmg', 'run', 'walk', 'reload', 'mdmg', 'scatter', 'tire'] as const)
             expect(u.def[k], `${g.name} ${k}`).toBe(shown[k]);
@@ -275,7 +309,9 @@ describe('on the setup screen', () => {
       [mine, foe] = odds(s);
     for (const who of [0, 1] as const) {
       const r = p.sides[who].regiments[0],
-        q = odds(toBattleSetup(setExtras(p, who, r.id, { equipment: ['mail'], banner: 'muster' }), 1));
+        q = odds(
+          toBattleSetup(setExtras(p, who, r.id, { equipment: [gearFor(r.type)[0].id], banner: 'muster' }), 1),
+        );
       expect(q[who]).toBeGreaterThan([mine, foe][who]);
       expect(q[1 - who]).toBe([mine, foe][1 - who]);
     }
@@ -283,17 +319,29 @@ describe('on the setup screen', () => {
 
   it('remembers equipment, and drops what is unknown or no longer allowed', () => {
     let p = build(['swordsmen', 'archers']);
-    const [a, b] = p.sides[0].regiments;
-    p = setExtras(p, 0, a.id, { equipment: ['axes', 'mail'], banner: 'crimson' });
-    p = setExtras(p, 0, b.id, { equipment: ['bows'], banner: 'dread', xp: 1 });
+    const [a, b] = p.sides[0].regiments,
+      [axes, hammers] = pieces('swordsmen', 'weapon'),
+      [mail] = pieces('swordsmen', 'armour'),
+      [shields] = pieces('swordsmen', 'shield'),
+      [bows] = pieces('archers', 'ammunition');
+    p = setExtras(p, 0, a.id, { equipment: [axes.id, mail.id], banner: 'crimson' });
+    p = setExtras(p, 0, b.id, { equipment: [bows.id], banner: 'dread', xp: 1 });
+    expect(extras(p).map((e) => e?.equipment?.length)).toEqual([2, 1]);
     expect(extras(readPlan(planText(p)))).toEqual(extras(p));
     const stored = (e: unknown): RegimentExtras | undefined =>
-      readPlan(JSON.stringify({ sides: [{ civ: 'rome', regiments: [{ type: 'heavy', extras: e }] }] }))
-        .sides[0].regiments[0].extras;
-    expect(stored({ equipment: ['mail', 'gone', 'axes', 'hammers', 'shields'], banner: 'gone' })).toEqual({
-      equipment: ['axes', 'shields'],
-    });
-    for (const e of [{ equipment: 'axes' }, { equipment: { a: 1 }, banner: 3 }, { banner: ['dread'] }, [], 4])
+      readPlan(
+        JSON.stringify({ sides: [{ civ: 'rome', regiments: [{ type: mine('swordsmen'), extras: e }] }] }),
+      ).sides[0].regiments[0].extras;
+    expect(
+      stored({ equipment: [bows.id, 'gone', axes.id, hammers.id, shields.id, mail.id], banner: 'gone' }),
+    ).toEqual({ equipment: [axes.id, shields.id] });
+    for (const e of [
+      { equipment: axes.id },
+      { equipment: { a: 1 }, banner: 3 },
+      { banner: ['dread'] },
+      [],
+      4,
+    ])
       expect(stored(e), JSON.stringify(e)).toBeUndefined();
     expect(stored({ banner: 'constructor', equipment: ['__proto__'] })).toBeUndefined();
   });

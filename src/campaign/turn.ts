@@ -1,3 +1,4 @@
+import { unlocks } from '../data/rosters';
 import { UNITS } from '../data/units';
 import { TECH } from '../data/techs';
 import { aiTurn, autoImprove, raiderTurn, type AiHooks } from './ai';
@@ -16,6 +17,7 @@ import {
   cultureNeed,
   factionReport,
   growthNeed,
+  isKnown,
   itemCost,
   itemName,
   log,
@@ -43,7 +45,12 @@ export function economy(s: GameState, f: number): void {
       delete fac.progress[id];
       fac.research = null;
       if (fac.human) {
-        log(s, `${TECH[id].name} discovered: ${TECH[id].effect}.`, 'good');
+        const raise = unlocks(fac.civ, id).units.map((d) => d.name);
+        log(
+          s,
+          `${TECH[id].name} discovered: ${TECH[id].effect}.${raise.length ? ` New regiments: ${raise.join(', ')}.` : ''}`,
+          'good',
+        );
         fac.progress.spare = (fac.progress.spare ?? 0) + over;
       }
     }
@@ -64,6 +71,7 @@ export function economy(s: GameState, f: number): void {
         if (fac.human) log(s, `${c.name} is starving.`, 'bad', c.tile);
       } else c.food = Math.max(c.food, -8);
     }
+    c.queue = c.queue.filter(isKnown);
     const it = c.queue[0];
     if (it) {
       c.prod += r.prod;

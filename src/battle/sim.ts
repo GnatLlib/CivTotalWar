@@ -1,10 +1,32 @@
 import { clamp } from '../core/noise';
 import { Rng } from '../core/rng';
 import { bannerOf, equipped, gearOf, type Banner, type Gear } from '../data/gear';
+import { TRAIT } from '../data/traits';
 import { UNITS, type UnitDef } from '../data/units';
 import { updateAuras } from './auras';
+import { BEAST, boltsAt, driveTime, keepApart, overrun, trample } from './beasts';
 import { FIELD_D, FIELD_W, Field } from './field';
+import {
+  ARROW,
+  arcOf,
+  BLAST,
+  BOLT,
+  breachDamage,
+  bulkOf,
+  extraGirth,
+  fightsHand,
+  isElephant,
+  ramming,
+  SHOT_SPEED,
+  type Shot,
+  shotOf,
+  spearFear,
+  standsOff,
+  stopsHorse,
+} from './kinds';
+import { giveGround, turnBack } from './skirmish';
 import { deployStealth, discover, emerge, springAmbush, STEALTH, updateStealth } from './stealth';
+import { amok, attackEdge, gateForce, has, shootsMoving, standsFast } from './traits';
 import type { BattleOutcome, BattleSetup, UnitSetup } from './types';
 
 export const DT = 0.05;
@@ -92,8 +114,14 @@ export interface BUnit {
   surprise: number;
   /** Morale lost to an ambush, wearing off. */
   shock: number;
-  /** Morale from banners nearby; see auras.ts. */
+  /** Morale from banners and traits nearby; see auras.ts. */
   aura: number;
+  /** Attack lost because something nearby frightens the horses. */
+  spooked: number;
+  /** Where riders who shoot are withdrawing to; see skirmish.ts. */
+  retreat: { x: number; z: number } | null;
+  /** Room one fighter takes, in men; see kinds.ts. */
+  readonly bulk: number;
 }
 
 export type SimEvent =
@@ -101,6 +129,7 @@ export type SimEvent =
   | { type: 'death'; x: number; z: number }
   | { type: 'loose'; x: number; z: number; siege: boolean }
   | { type: 'stone'; x: number; z: number }
+  | { type: 'bolt'; x: number; z: number }
   | { type: 'charge'; x: number; z: number }
   | { type: 'rout'; unit: number }
   | { type: 'rallied'; unit: number }
@@ -150,6 +179,9 @@ export class BattleSim {
   private readonly sLat: Float32Array;
   private readonly sFwd: Float32Array;
   private readonly rad: Float32Array;
+  /** Elephants and chariots, and how far the biggest reaches beyond a man's body. */
+  private readonly beasts: number[] = [];
+  readonly maxExtra: number;
 
   // Missiles in flight
   readonly shots = {
@@ -165,7 +197,8 @@ export class BattleSim {
     arc: new Float32Array(MAX_SHOTS),
     /** Unit that fired, or -1 for a tower. */
     from: new Int16Array(MAX_SHOTS),
-    stone: new Uint8Array(MAX_SHOTS),
+    /** What flies; see kinds.ts. */
+    kind: new Uint8Array(MAX_SHOTS),
     seg: new Int16Array(MAX_SHOTS),
   };
 
@@ -255,6 +288,9 @@ export class BattleSim {
           surprise: 0,
           shock: 0,
           aura: 0,
+          spooked: 0,
+          retreat: null,
+          bulk: bulkOf(def),
         });
         this.startMen[side] += u.men;
         n += u.men;
@@ -286,13 +322,15 @@ export class BattleSim {
     this.hitDone = new Uint8Array(n);
     this.cellItems = new Int32Array(n);
     this.cellOf = new Int32Array(n);
+    this.maxExtra = Math.max(0, ...this.units.map((u) => extraGirth(u.def)));
     for (const u of this.units) {
       u.morale = this.baseMorale(u);
       for (let i = u.start; i < u.start + u.count; i++) {
         this.unit[i] = u.id;
         this.hp[i] = u.def.hp * HP_SCALE;
         this.cd[i] = this.rng.range(0, 1) * Math.max(u.def.interval, u.def.reload * 0.5);
-        this.rad[i] = u.def.cls === 'cavalry' ? 0.92 : u.def.cls === 'siege' ? 2 : 0.43;
+        this.rad[i] = u.def.girth ?? (u.def.cls === 'cavalry' ? 0.92 : u.def.cls === 'siege' ? 2 : 0.43);
+        if (u.bulk > 1) this.beasts.push(i);
       }
     }
     this.deploy(0);
@@ -346,7 +384,7 @@ export class BattleSim {
     if (gen) place(gen, 0, (rows - 1) * 16 + 32);
     // Each wing fills outwards to the edge of the field, then forms further ranks behind. Behind a line too
     // wide to leave room for that, the horse left over stand in from the edge.
-    const depth = (u: BUnit): number => 2 * this.slots(u, u.alive, u.files)[0][1] + 2;
+    const depth = (u: BUnit): number => 2 * this.slots(u, u.alive, u.files)[0][1] + 2 + 2 * extraGirth(u.def);
     const clear = (u: BUnit, x: number, back: number): boolean =>
       down.every(
         (o) =>
@@ -400,7 +438,7 @@ export class BattleSim {
   }
   width(u: BUnit, files = u.files): number {
     const n = Math.min(files, u.alive);
-    return Math.max(4, (n - 1) * this.spacing(u) + 1);
+    return Math.max(4, (n - 1) * this.spacing(u) + 1 + 2 * extraGirth(u.def));
   }
   /** Local slot offsets (lateral, forward) for k men. */
   slots(u: BUnit, k: number, files: number): [number, number][] {
@@ -472,6 +510,7 @@ export class BattleSim {
       return;
     }
     u.order = { type: 'move', x, z, face: end };
+    u.retreat = null;
     u.x = u.cx;
     u.z = u.cz;
     // Small adjustments keep the front; long marches turn the column.
@@ -483,6 +522,7 @@ export class BattleSim {
     if (!this.canOrder(u) || this.phase === 'deploy' || target.hidden) return;
     if (u.order.type === 'attack' && u.order.target === target.id && u.run === run) return;
     u.order = { type: 'attack', target: target.id };
+    u.retreat = null;
     u.run = run;
     u.x = u.cx;
     u.z = u.cz;
@@ -496,6 +536,7 @@ export class BattleSim {
   halt(u: BUnit): void {
     if (!this.canOrder(u)) return;
     u.order = { type: 'idle' };
+    u.retreat = null;
     u.x = u.cx;
     u.z = u.cz;
     this.layout(u);
@@ -512,7 +553,7 @@ export class BattleSim {
       }
     return true;
   }
-  private release(u: BUnit): void {
+  release(u: BUnit): void {
     for (let i = u.start; i < u.start + u.count; i++) this.setTarget(i, -1);
   }
   private setTarget(i: number, t: number): void {
@@ -639,7 +680,7 @@ export class BattleSim {
         const alone =
           u.def.cls === 'siege' &&
           !this.units.some((o) => o.side === u.side && o.state === 'ready' && o.def.cls !== 'siege');
-        if (u.morale <= 0 || alone) this.breakUnit(u);
+        if ((u.morale <= 0 && !standsFast(u, cas)) || alone) this.breakUnit(u);
       } else {
         u.routT += dt;
         if (u.state === 'routing' && u.routT > 9 && u.near > 38 && cas < 0.75 && m > 20) {
@@ -677,11 +718,14 @@ export class BattleSim {
 
       const range = this.range(u);
       u.shoot = -1;
-      if (range && u.ammo > 0 && u.melee <= 0 && u.order.type !== 'move') {
+      const moving = u.order.type === 'move' || u.retreat !== null,
+        charging = u.order.type === 'attack' && !u.fireAtWill && fightsHand(u.def);
+      if (range && u.ammo > 0 && u.melee <= 0 && !charging && (!moving || has(u, 'parthian'))) {
         if (u.order.type === 'attack') {
           const t = this.units[u.order.target];
           if (t.state !== 'gone' && this.gap(u, t) < range) u.shoot = t.id;
-        } else if (u.fireAtWill && u.order.type === 'idle') {
+        }
+        if (u.shoot < 0 && u.fireAtWill && (u.order.type === 'idle' || moving)) {
           let bv = 1e9;
           for (const o of this.units) {
             if (o.side === u.side || o.state !== 'ready' || o.hidden) continue;
@@ -707,6 +751,7 @@ export class BattleSim {
         u.order = { type: 'attack', target: u.nearId };
         u.run = true;
       }
+      if (range) giveGround(this, u);
     }
   }
   range(u: BUnit): number {
@@ -721,6 +766,7 @@ export class BattleSim {
     u.state = u.routs > 1 || u.alive < u.men0 * 0.2 ? 'shattered' : 'routing';
     u.routT = 0;
     u.order = { type: 'idle' };
+    u.retreat = null;
     u.melee = 0;
     u.charge = 0;
     u.hidden = false;
@@ -734,10 +780,11 @@ export class BattleSim {
   private canSally(u: BUnit): boolean {
     return u.side === 1 && (u.order.type === 'move' || u.state !== 'ready');
   }
-  private opening(x: number, sally: boolean): WallHit | null {
+  private opening(x: number, sally: boolean, extra = 0): WallHit | null {
     const w = this.field.wall!;
     for (const s of w.segs)
-      if (x > s.x0 + 0.6 && x < s.x1 - 0.6) return s.open || (s.kind === 'gate' && sally) ? s : null;
+      if (x > s.x0 + 0.6 + extra && x < s.x1 - 0.6 - extra)
+        return s.open || (s.kind === 'gate' && sally) ? s : null;
     return null;
   }
   /** If the wall stands between here and there, aim for the best way through instead. */
@@ -748,6 +795,8 @@ export class BattleSim {
     tz: number,
     sally: boolean,
     out: { x: number; z: number; via: boolean },
+    /** How far from the middle of a gap a fighter may pass: big ones have to keep clear of its sides. */
+    room = 4.2,
   ): void {
     out.x = tx;
     out.z = tz;
@@ -770,8 +819,9 @@ export class BattleSim {
     if (best > 1e8) return;
     const sgn = z > w.z ? 1 : -1;
     out.via = true;
-    const inX = Math.abs(x - bx) < 4.2;
-    out.x = inX ? x : bx + clamp(x - bx, -3, 3);
+    const inX = Math.abs(x - bx) < room,
+      off = Math.min(3, room * 0.75);
+    out.x = inX ? x : bx + clamp(x - bx, -off, off);
     out.z = inX ? w.z - sgn * 4 : w.z + sgn * 3.2;
   }
   private fortress(): void {
@@ -793,7 +843,8 @@ export class BattleSim {
         }
       }
       if (best)
-        for (let k = 0; k < 4; k++) this.loose(t.x + this.rng.range(-1.5, 1.5), 11, w.z, best, -1, 3.2, 0);
+        for (let k = 0; k < 4; k++)
+          this.loose(t.x + this.rng.range(-1.5, 1.5), 11, w.z, best, -1, 3.2, UNITS.archers);
     }
   }
   hurtWall(seg: number, dmg: number): void {
@@ -813,7 +864,7 @@ export class BattleSim {
     const wood = this.field.inWood(u.cx, u.cz);
     let v = u.run && u.formation !== 'wall' ? u.def.run : u.def.walk;
     v *= 1 - 0.28 * u.fatigue;
-    if (wood) v *= u.def.cls === 'cavalry' ? 0.5 : 0.78;
+    if (wood && !has(u, 'woodsman')) v *= u.def.cls === 'cavalry' && !isElephant(u.def) ? 0.5 : 0.78;
     if (u.formation === 'wall') v *= 0.75;
     return v;
   }
@@ -848,7 +899,12 @@ export class BattleSim {
       }
       const d = this.gap(u, t),
         range = this.range(u);
-      if (range && u.ammo > 0) {
+      if (u.retreat) {
+        tx = u.retreat.x;
+        tz = u.retreat.z;
+        go = true;
+        stopAt = 2;
+      } else if (standsOff(u)) {
         if (d > range * 0.94) {
           tx = t.cx;
           tz = t.cz;
@@ -922,6 +978,7 @@ export class BattleSim {
           this.layout(u);
         }
       }
+      if (u.retreat) turnBack(this, u);
       u.charge = 0;
       return;
     }
@@ -936,7 +993,7 @@ export class BattleSim {
       u.x += (dx / d) * m;
       u.z += (dz / d) * m;
     }
-    if (o.type === 'attack' && u.run && v > u.def.run * 0.55) u.charge += DT;
+    if (o.type === 'attack' && !u.retreat && u.run && v > u.def.run * 0.55) u.charge += DT;
     else u.charge = Math.max(0, u.charge - DT);
     if (this.field.wall) {
       const w = this.field.wall;
@@ -954,14 +1011,20 @@ export class BattleSim {
     const routing = u.state !== 'ready';
     const spd = this.speed(u);
     const wall = this.field.wall;
-    const attacking = u.order.type === 'attack' && !(d.range && u.ammo > 0);
+    const attacking = u.order.type === 'attack' && !standsOff(u);
     const target = u.order.type === 'attack' ? this.units[u.order.target] : null;
     const close = u.near < 30;
     const hunt = (attacking || u.melee > 0) && !u.guard;
-    const leaving = u.order.type === 'move';
+    const leaving = u.order.type === 'move' || u.retreat !== null;
     const reachBase = d.reach + this.rad[u.start] - 0.4;
     const accel = cav ? 3 : siege ? 1.5 : 7;
     const sally = wall !== null && this.canSally(u);
+    const big = u.bulk > 1,
+      turn = (big ? 2.5 : cav ? 5 : siege ? 1 : 9) * DT,
+      extra = 1.6 * extraGirth(d),
+      room = big ? 5.2 - extra : 4.2,
+      wild = routing && amok(u),
+      swerve = wild ? boltsAt(this, u) : 0;
     let lag = 0,
       k = 0;
 
@@ -985,18 +1048,28 @@ export class BattleSim {
         this.vz[i] *= 0.88;
         this.px[i] += this.vx[i] * DT;
         this.pz[i] += this.vz[i] * DT;
-        if (wall) this.collideWall(i, z, sally);
+        if (wall) this.collideWall(i, z, sally, extra);
         continue;
       }
       if (routing) {
         const ez = u.side === 0 ? FIELD_D / 2 + 6 : -FIELD_D / 2 - 6;
-        this.steer(x, z, x + (x - u.cx) * 0.2, ez, sally, this.sv);
+        this.steer(x, z, x + (x - u.cx) * 0.2 + swerve * Math.abs(ez - z), ez, sally, this.sv, room);
         wx = this.sv.x - x;
         wz = this.sv.z - z;
         cap = d.run * 1.08 * (1 - 0.2 * u.fatigue);
         const l = Math.hypot(wx, wz) || 1;
         wx = (wx / l) * cap;
         wz = (wz / l) * cap;
+        if (wild) {
+          // Each beast weaves its own way through whoever is there.
+          if (!this.sv.via) {
+            const a = 0.6 * Math.sin(this.time * 0.9 + i * 2.4),
+              ax = wx * Math.cos(a) + wz * Math.sin(a);
+            wz = wz * Math.cos(a) - wx * Math.sin(a);
+            wx = ax;
+          }
+          if (u.routT > TRAIT.rampage.after && (this.tick + i) % 10 === 0) trample(this, i, u);
+        }
         look = angleTo(wx, wz);
         if (Math.abs(z) > FIELD_D / 2 - 3 && z > 0 === (u.side === 0)) {
           this.st[i] = FLED;
@@ -1040,6 +1113,8 @@ export class BattleSim {
               u.impactT = 0;
               this.events.push({ type: 'charge', x, z });
             }
+            // Whoever has just thrown a javelin has his sword out sooner than another javelin.
+            if (d.range && fightsHand(d) && this.cd[i] > d.interval) this.cd[i] = d.interval;
             this.cd[i] -= DT * (1 - 0.3 * u.fatigue);
             if (this.cd[i] <= 0) {
               this.cd[i] = d.interval * PACE * this.rng.range(0.8, 1.2);
@@ -1047,7 +1122,9 @@ export class BattleSim {
               this.strike(i, t, u);
             }
             if (this.plough[i] > 0) {
-              this.plough[i] -= DT;
+              const p = (this.plough[i] -= DT);
+              if (big && Math.floor(p / BEAST.stride) !== Math.floor((p + DT) / BEAST.stride))
+                overrun(this, i, u, dx / (dist || 1), dz / (dist || 1), false);
               wx = (dx / dist) * d.run * 0.7;
               wz = (dz / dist) * d.run * 0.7;
             } else if (dist > reach * 0.8 && d.reach < 4) {
@@ -1059,7 +1136,7 @@ export class BattleSim {
             else {
               toSlot = false;
               cap = (u.charge > 0 || cav ? d.run : d.run * 0.75) * (1 - 0.28 * u.fatigue);
-              this.steer(x, z, this.px[t], this.pz[t], sally, this.sv);
+              this.steer(x, z, this.px[t], this.pz[t], sally, this.sv, room);
               const ex = this.sv.x - x,
                 ez = this.sv.z - z,
                 l = Math.hypot(ex, ez) || 1;
@@ -1076,7 +1153,7 @@ export class BattleSim {
             gz = gz * 0.5 + target.cz * 0.5;
           }
           if (wall && gz > wall.z !== u.z > wall.z) gz = wall.z + (u.z > wall.z ? 2.2 : -2.2);
-          this.steer(x, z, gx, gz, sally, this.sv);
+          this.steer(x, z, gx, gz, sally, this.sv, room);
           const ex = this.sv.x - x,
             ez = this.sv.z - z,
             l = Math.hypot(ex, ez);
@@ -1089,7 +1166,7 @@ export class BattleSim {
             wx = (ex / l) * v;
             wz = (ez / l) * v;
           }
-          if (wall && u.storm && u.side === 0 && !cav && !siege) this.batter(i, x, z);
+          if (wall && u.storm && u.side === 0 && (!cav || isElephant(d)) && !siege) this.batter(i, x, z, u);
           if (l > 1.4 && Math.hypot(wx, wz) > 0.8) look = angleTo(wx, wz);
         }
         if (!fight && d.range && u.melee <= 0) this.shootMan(i, u, x, z);
@@ -1100,29 +1177,26 @@ export class BattleSim {
       this.vz[i] += (wz - this.vz[i]) * a;
       this.px[i] = clamp(x + this.vx[i] * DT, -FIELD_W / 2 + 1, FIELD_W / 2 - 1);
       this.pz[i] = clamp(z + this.vz[i] * DT, -FIELD_D / 2 + 1, FIELD_D / 2 - 1);
-      if (wall) this.collideWall(i, z, sally);
-      this.yaw[i] = wrap(
-        this.yaw[i] +
-          clamp(wrap(look - this.yaw[i]), -(cav ? 5 : siege ? 1 : 9) * DT, (cav ? 5 : siege ? 1 : 9) * DT),
-      );
+      if (wall) this.collideWall(i, z, sally, extra);
+      this.yaw[i] = wrap(this.yaw[i] + clamp(wrap(look - this.yaw[i]), -turn, turn));
     }
     u.lag = k ? lag / k : 0;
     if (u.melee <= 0 && u.impactT > 7) for (let i = u.start; i < u.start + u.count; i++) this.hitDone[i] = 0;
   }
 
-  private collideWall(i: number, oldZ: number, sally: boolean): void {
+  private collideWall(i: number, oldZ: number, sally: boolean, extra: number): void {
     const w = this.field.wall!,
       z = this.pz[i];
     if (Math.abs(z - w.z) > 1.4 && z > w.z === oldZ > w.z) return;
-    if (this.opening(this.px[i], sally)) return;
+    if (this.opening(this.px[i], sally, extra)) return;
     this.pz[i] = w.z + (oldZ > w.z ? 1.45 : -1.45);
   }
-  private batter(i: number, x: number, z: number): void {
+  private batter(i: number, x: number, z: number, u: BUnit): void {
     const w = this.field.wall!;
     if (z < w.z || z > w.z + 5) return;
     const k = w.segs.findIndex((s) => s.kind === 'gate' && !s.open && x > s.x0 - 1 && x < s.x1 + 1);
     if (k < 0) return;
-    this.hurtWall(k, 0.55 * DT);
+    this.hurtWall(k, 0.55 * DT * ramming(u.def) * gateForce(u));
     if (this.atk[i] > 1.4 + (i % 7) * 0.1) this.atk[i] = 0;
   }
 
@@ -1131,10 +1205,12 @@ export class BattleSim {
   private findEnemy(i: number, side: 0 | 1, r: number): number {
     const x = this.px[i],
       z = this.pz[i];
-    const x0 = Math.max(0, ((x - r + FIELD_W / 2) / GC) | 0),
-      x1 = Math.min(GX - 1, ((x + r + FIELD_W / 2) / GC) | 0);
-    const z0 = Math.max(0, ((z - r + FIELD_D / 2) / GC) | 0),
-      z1 = Math.min(GZ - 1, ((z + r + FIELD_D / 2) / GC) | 0);
+    // Distances count to where a man's body would end, so a beast is found from further away.
+    const s = r + this.maxExtra;
+    const x0 = Math.max(0, ((x - s + FIELD_W / 2) / GC) | 0),
+      x1 = Math.min(GX - 1, ((x + s + FIELD_W / 2) / GC) | 0);
+    const z0 = Math.max(0, ((z - s + FIELD_D / 2) / GC) | 0),
+      z1 = Math.min(GZ - 1, ((z + s + FIELD_D / 2) / GC) | 0);
     const w = this.field.wall;
     let best = -1,
       bd = r;
@@ -1148,7 +1224,7 @@ export class BattleSim {
         if (o.side === side || o.hidden) continue;
         const dx = this.px[j] - x,
           dz = this.pz[j] - z;
-        const d = Math.hypot(dx, dz) + this.pressure[j] * 0.7;
+        const d = Math.hypot(dx, dz) - (o.bulk - 1) / 2 + (this.pressure[j] * 0.7) / o.bulk;
         if (d < bd) {
           if (w && z > w.z !== this.pz[j] > w.z && !this.opening((x + this.px[j]) / 2, false)) continue;
           bd = d;
@@ -1160,7 +1236,7 @@ export class BattleSim {
   }
 
   /** 0 = front, 1 = flank, 2 = rear, from the defender's point of view. */
-  private aspect(i: number, t: number): 0 | 1 | 2 {
+  aspect(i: number, t: number): 0 | 1 | 2 {
     const dx = this.px[i] - this.px[t],
       dz = this.pz[i] - this.pz[t],
       l = Math.hypot(dx, dz) || 1;
@@ -1188,8 +1264,9 @@ export class BattleSim {
       u.xp * 2 +
       heat * 0.7 -
       u.fatigue * 9 +
-      (cavT ? d.vsCav : 0) +
+      (cavT ? d.vsCav * spearFear(ed) : 0) +
       (u.formation === 'wall' ? -6 : 0);
+    a += attackEdge(u);
     a += clamp(
       (this.field.height(this.px[i], this.pz[i]) - this.field.height(this.px[t], this.pz[t])) * 6,
       -5,
@@ -1200,11 +1277,17 @@ export class BattleSim {
       (ed.def + e.xp * 2 + (e.formation === 'wall' ? 12 : 0) + (e.formation === 'loose' ? -6 : 0)) *
       (asp === 0 ? 1 : asp === 1 ? 0.55 : 0.2) *
       (1 - e.shock * STEALTH.shockDefence);
-    if (this.unitAspect(e, this.px[i], this.pz[i]) === 2) e.flanked = Math.min(1.4, e.flanked + 1.1 / e.men0);
+    if (this.unitAspect(e, this.px[i], this.pz[i]) === 2)
+      e.flanked = Math.min(1.4, e.flanked + 1.1 / (e.men0 * e.bulk));
     else if (this.unitAspect(e, this.px[i], this.pz[i]) === 1 && asp > 0)
-      e.flanked = Math.min(0.7, e.flanked + 0.5 / e.men0);
+      e.flanked = Math.min(0.7, e.flanked + 0.5 / (e.men0 * e.bulk));
     if (this.rng.next() > clamp(0.105 + (a - def) * 0.004, 0.025, 0.42)) return;
-    this.damage(t, (d.dmg + heat * 0.12 + (cavT ? d.vsCav * 0.35 : 0)) * this.rng.range(0.45, 1.95), d.ap, u);
+    this.damage(
+      t,
+      (d.dmg + heat * 0.12 + (cavT ? d.vsCav * 0.35 * spearFear(ed) : 0)) * this.rng.range(0.45, 1.95),
+      d.ap,
+      u,
+    );
     if (this.rng.next() < 0.25)
       this.events.push({ type: 'hit', x: this.px[t], z: this.pz[t], cav: d.cls === 'cavalry' });
   }
@@ -1214,10 +1297,16 @@ export class BattleSim {
     const e = this.units[this.unit[t]],
       mods = this.setup.sides[u.side].mods;
     const front = e.state === 'ready' && this.aspect(i, t) === 0;
-    const braced = front && e.def.cls === 'spear' && !e.moving;
+    const braced = front && stopsHorse(e.def) && !e.moving;
     const force = u.def.charge * mods.chargeMul;
     if (braced) {
-      this.damage(i, (e.def.dmg + e.def.vsCav * 1.15) * this.rng.range(0.7, 1.3), 0.45, e);
+      const hit = e.def.dmg + e.def.vsCav * 1.15 * spearFear(u.def);
+      this.damage(i, hit * this.rng.range(0.7, 1.3), 0.45, e);
+      if (isElephant(u.def)) {
+        this.plough[i] = driveTime(u, true, true);
+        overrun(this, i, u, dx, dz, true);
+        return;
+      }
       this.vx[i] *= 0.1;
       this.vz[i] *= 0.1;
       if (this.rng.chance(0.35)) this.damage(t, force * 0.5, 0.2, u);
@@ -1225,6 +1314,11 @@ export class BattleSim {
     }
     if (e.def.cls === 'cavalry') {
       this.damage(t, force * 0.7 * this.rng.range(0.5, 1.2), 0.3, u);
+      return;
+    }
+    if (u.bulk > 1) {
+      this.plough[i] = driveTime(u, front, false);
+      overrun(this, i, u, dx, dz, false);
       return;
     }
     this.plough[i] = front ? 0.3 : 0.7;
@@ -1252,7 +1346,7 @@ export class BattleSim {
     e.recent += 1 / e.men0;
     if (by && by.side !== e.side) {
       by.kills++;
-      by.killsRecent += 1 / by.men0;
+      by.killsRecent += 1 / (by.men0 * by.bulk);
     }
     this.events.push({ type: 'death', x: this.px[t], z: this.pz[t] });
     if (e.alive <= 0) {
@@ -1272,7 +1366,8 @@ export class BattleSim {
     if (this.cd[i] > 0 || u.ammo <= 0) return;
     const breach = u.order.type === 'breach' && !u.moving ? u.order.seg : -1;
     if (breach < 0 && u.shoot < 0) return;
-    if (this.vx[i] ** 2 + this.vz[i] ** 2 > 1) return;
+    const onTheMove = this.vx[i] ** 2 + this.vz[i] ** 2 > 1;
+    if (onTheMove && !shootsMoving(u)) return;
     if (u.hidden) emerge(u);
     if (u.surprise > 0 && u.shoot >= 0) springAmbush(this, u, this.units[u.shoot], true);
     this.cd[i] = u.def.reload * this.rng.range(0.85, 1.2) * (1 + 0.25 * u.fatigue);
@@ -1289,9 +1384,9 @@ export class BattleSim {
         3,
         this.field.wall!.z,
         u.id,
-        1,
+        shotOf(u.def),
         this.rng.chance(0.8) ? breach : -1,
-        0.2,
+        shotOf(u.def) === BOLT ? arcOf(u.def) : 0.2,
       );
     } else
       this.loose(
@@ -1300,21 +1395,17 @@ export class BattleSim {
         z,
         this.units[u.shoot],
         u.id,
-        u.def.scatter * (u.formation === 'loose' ? 1.05 : 1) * (1 - u.xp * 0.03),
-        u.def.cls === 'siege' ? 1 : 0,
+        u.def.scatter *
+          (u.formation === 'loose' ? 1.05 : 1) *
+          (1 - u.xp * 0.03) *
+          (onTheMove && has(u, 'parthian') ? TRAIT.parthian.scatter : 1),
+        u.def,
       );
     if (this.rng.next() < (u.def.cls === 'siege' ? 1 : 0.08))
       this.events.push({ type: 'loose', x, z, siege: u.def.cls === 'siege' });
   }
-  private loose(
-    x: number,
-    y: number,
-    z: number,
-    t: BUnit,
-    from: number,
-    scatter: number,
-    stone: 0 | 1,
-  ): void {
+  private loose(x: number, y: number, z: number, t: BUnit, from: number, scatter: number, by: UnitDef): void {
+    const kind = shotOf(by);
     let j = -1;
     for (let k = 0; k < 8 && j < 0; k++) {
       const c = t.start + this.rng.int(t.count);
@@ -1322,23 +1413,12 @@ export class BattleSim {
     }
     if (j < 0) return;
     const d = Math.hypot(this.px[j] - x, this.pz[j] - z);
-    const T = clamp(d / (stone ? 30 : 34), 0.4, 6);
+    const T = clamp(d / SHOT_SPEED[kind], 0.4, 6);
     const e = (scatter * d) / 100;
     const g = (): number => (this.rng.next() + this.rng.next() + this.rng.next() - 1.5) * 1.6;
     const tx = this.px[j] + this.vx[j] * T * 0.85 + g() * e,
       tz = this.pz[j] + this.vz[j] * T * 0.85 + g() * e;
-    this.addShot(
-      x,
-      y,
-      z,
-      tx,
-      this.field.height(tx, tz) + (stone ? 0 : 0.9),
-      tz,
-      from,
-      stone,
-      -1,
-      from >= 0 && this.units[from].def.id === 'crossbows' ? 0.07 : stone ? 0.24 : 0.2,
-    );
+    this.addShot(x, y, z, tx, this.field.height(tx, tz) + (kind ? 0 : 0.9), tz, from, kind, -1, arcOf(by));
   }
   private addShot(
     x0: number,
@@ -1348,7 +1428,7 @@ export class BattleSim {
     y1: number,
     z1: number,
     from: number,
-    stone: 0 | 1,
+    kind: Shot,
     seg: number,
     arc: number,
   ): void {
@@ -1363,10 +1443,10 @@ export class BattleSim {
     s.y1[k] = y1;
     s.z1[k] = z1;
     s.t[k] = 0;
-    s.T[k] = clamp(d / (stone ? 30 : 34), 0.4, 6);
+    s.T[k] = clamp(d / SHOT_SPEED[kind], 0.4, 6);
     s.arc[k] = d * arc;
     s.from[k] = from;
-    s.stone[k] = stone;
+    s.kind[k] = kind;
     s.seg[k] = seg;
   }
   private flyShots(): void {
@@ -1377,7 +1457,7 @@ export class BattleSim {
       this.land(k);
       const l = --s.n;
       if (k < l)
-        for (const a of [s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, s.t, s.T, s.arc, s.from, s.stone, s.seg])
+        for (const a of [s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, s.t, s.T, s.arc, s.from, s.kind, s.seg])
           a[k] = a[l];
       k--;
     }
@@ -1388,17 +1468,25 @@ export class BattleSim {
       z = s.z1[k],
       by = s.from[k] >= 0 ? this.units[s.from[k]] : null;
     const def = by ? by.def : UNITS.archers;
-    if (s.stone[k]) {
-      this.events.push({ type: 'stone', x, z });
+    if (s.kind[k] !== ARROW) {
+      this.events.push({ type: s.kind[k] === BOLT ? 'bolt' : 'stone', x, z });
       if (s.seg[k] >= 0) {
-        this.hurtWall(s.seg[k], 62);
+        const gate = this.field.wall!.segs[s.seg[k]].kind === 'gate';
+        this.hurtWall(s.seg[k], breachDamage(def) * (gate && by ? gateForce(by) : 1));
         return;
       }
-      this.around(x, z, 2.7, (j, d) => {
-        const e = this.units[this.unit[j]];
+      const blast = def.blast ?? BLAST;
+      this.around(x, z, blast + this.maxExtra, (j, dist) => {
+        const e = this.units[this.unit[j]],
+          d = Math.max(0, dist - extraGirth(e.def));
+        if (d > blast) return;
         e.fired = Math.min(1.5, e.fired + 0.25);
-        if (!this.rng.chance(0.75 - d * 0.18)) return;
-        const l = d || 1;
+        if (!this.rng.chance(0.75 - d * 0.18 * (BLAST / blast))) return;
+        if (e.bulk > 1) {
+          this.damage(j, def.mdmg * this.rng.range(0.6, 1.3), def.ap, by);
+          return;
+        }
+        const l = dist || 1;
         this.stun[j] = 1.2;
         this.vx[j] = ((this.px[j] - x) / l) * 6;
         this.vz[j] = ((this.pz[j] - z) / l) * 6;
@@ -1408,7 +1496,9 @@ export class BattleSim {
     }
     let best = -1,
       bd = 1.15;
-    this.around(x, z, 1.15, (j, d) => {
+    this.around(x, z, 1.15 + this.maxExtra, (j, dist) => {
+      const d = dist - extraGirth(this.units[this.unit[j]].def);
+      if (d > 1.15) return;
       if (d - this.rad[j] * 0.5 < bd) {
         bd = d - this.rad[j] * 0.5;
         best = j;
@@ -1424,10 +1514,10 @@ export class BattleSim {
     if (front && e.def.cls !== 'missile' && e.def.cls !== 'cavalry') p -= 0.12 + e.def.def * 0.004;
     if (e.formation === 'wall' && front) p -= 0.28;
     if (this.field.inWood(x, z)) p *= 0.55;
-    e.fired = Math.min(1.5, e.fired + 3 / e.men0);
+    e.fired = Math.min(1.5, e.fired + 3 / (e.men0 * e.bulk));
     if (this.rng.next() < p) this.damage(best, def.mdmg * this.rng.range(0.7, 1.3), def.ap, by);
   }
-  private around(x: number, z: number, r: number, fn: (j: number, d: number) => void): void {
+  around(x: number, z: number, r: number, fn: (j: number, d: number) => void): void {
     const x0 = Math.max(0, ((x - r + FIELD_W / 2) / GC) | 0),
       x1 = Math.min(GX - 1, ((x + r + FIELD_W / 2) / GC) | 0);
     const z0 = Math.max(0, ((z - r + FIELD_D / 2) / GC) | 0),
@@ -1474,8 +1564,7 @@ export class BattleSim {
       if (c < 0 || this.st[i] !== ALIVE) continue;
       const gx = c % GX,
         gz = (c / GX) | 0,
-        ri = this.rad[i],
-        ui = this.units[this.unit[i]];
+        ri = this.rad[i];
       const x1 = Math.min(GX - 1, gx + 1);
       for (let row = gz; row <= Math.min(GZ - 1, gz + 1); row++) {
         const from = row === gz ? gx : Math.max(0, gx - 1);
@@ -1489,25 +1578,43 @@ export class BattleSim {
             min = ri + this.rad[j],
             d2 = dx * dx + dz * dz;
           if (d2 >= min * min) continue;
-          const uj = this.units[this.unit[j]];
-          const d = Math.sqrt(d2) || 0.01;
-          let push = (min - d) * (ui.side !== uj.side ? 0.55 : ui === uj ? 0.4 : 0.22);
-          if (ui.state !== 'ready' || uj.state !== 'ready') push *= 0.4;
-          const mi = ui.def.mass,
-            mj = uj.def.mass,
-            wi = mj / (mi + mj),
-            nx = dx / d,
-            nz = dz / d;
-          px[i] -= nx * push * wi;
-          pz[i] -= nz * push * wi;
-          px[j] += nx * push * (1 - wi);
-          pz[j] += nz * push * (1 - wi);
+          this.shove(i, j, Math.sqrt(d2));
         }
       }
     }
+    if (this.beasts.length) keepApart(this, this.beasts);
     if (this.field.wall)
       for (let i = 0; i < this.n; i++)
-        if (this.st[i] === ALIVE) this.collideWall(i, this.oz[i], this.canSally(this.units[this.unit[i]]));
+        if (this.st[i] === ALIVE) {
+          const u = this.units[this.unit[i]];
+          this.collideWall(i, this.oz[i], this.canSally(u), 1.6 * extraGirth(u.def));
+        }
+  }
+  /** Whether the pass above compares these two. */
+  adjacent(i: number, j: number): boolean {
+    const a = this.cellOf[i],
+      b = this.cellOf[j];
+    return Math.abs((a % GX) - (b % GX)) <= 1 && Math.abs(((a / GX) | 0) - ((b / GX) | 0)) <= 1;
+  }
+  /** Push two overlapping fighters apart, the lighter one more. `dist` is between their centres. */
+  shove(i: number, j: number, dist: number): void {
+    const min = this.rad[i] + this.rad[j];
+    if (dist >= min) return;
+    const { px, pz } = this,
+      ui = this.units[this.unit[i]],
+      uj = this.units[this.unit[j]],
+      d = dist || 0.01;
+    let push = (min - d) * (ui.side !== uj.side ? 0.55 : ui === uj ? 0.4 : 0.22);
+    if (ui.state !== 'ready' || uj.state !== 'ready') push *= 0.4;
+    const mi = ui.def.mass,
+      mj = uj.def.mass,
+      wi = mj / (mi + mj),
+      nx = (px[j] - px[i]) / d,
+      nz = (pz[j] - pz[i]) / d;
+    px[i] -= nx * push * wi;
+    pz[i] -= nz * push * wi;
+    px[j] += nx * push * (1 - wi);
+    pz[j] += nz * push * (1 - wi);
   }
 
   // ---------- result ----------

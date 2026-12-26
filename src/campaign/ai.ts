@@ -1,6 +1,7 @@
 import { TERRAIN } from '../data/terrain';
-import { ARMY_CAP, UNITS, type UnitDef } from '../data/units';
+import { ARMY_CAP, UNITS } from '../data/units';
 
+import { outdated, outfit, pickUnit } from './levy';
 import {
   accessible,
   armiesOf,
@@ -9,7 +10,6 @@ import {
   atSea,
   atWar,
   availableBuildings,
-  availableUnits,
   buyCost,
   buyItem,
   canFound,
@@ -26,10 +26,10 @@ import {
   findPath,
   foundCity,
   gridOf,
+  hasEngines,
   IMPROVE_COST,
   improve,
   isWater,
-  itemCost,
   LANDING_STRENGTH,
   makePeace,
   militaryPower,
@@ -143,28 +143,6 @@ function searchSites(
 
 const wantCities = (s: GameState): number => Math.min(7, 2 + Math.floor(s.turn / 14));
 
-function pickUnit(s: GameState, f: number, c: City): UnitDef {
-  const have: Record<string, number> = { line: 0, missile: 0, cavalry: 0, siege: 0 };
-  let total = 1;
-  for (const a of armiesOf(s, f))
-    for (const r of a.regs) {
-      const k = UNITS[r.type].cls;
-      have[k === 'infantry' || k === 'spear' ? 'line' : k]++;
-      total++;
-    }
-  const want: Record<string, number> = { line: 0.55, missile: 0.25, cavalry: 0.14, siege: 0.06 };
-  return availableUnits(s, f)
-    .map((d) => {
-      const k = d.cls === 'infantry' || d.cls === 'spear' ? 'line' : d.cls;
-      const lack = 1 + (want[k] - have[k] / total) * 2.4;
-      return {
-        d,
-        v: (Math.pow(d.power, 1.25) / itemCost(s, c, { kind: 'unit', id: d.id })) * Math.max(0.1, lack),
-      };
-    })
-    .sort((a, b) => b.v - a.v)[0].d;
-}
-
 export function aiProduction(s: GameState, f: number, c: City): void {
   if (c.queue.length) return;
   const cities = citiesOf(s, f),
@@ -183,7 +161,7 @@ export function aiProduction(s: GameState, f: number, c: City): void {
   const canPay = rep.gold > 1 || fac.gold > 120;
 
   const unit = (): void => {
-    c.queue.push({ kind: 'unit', id: pickUnit(s, f, c).id });
+    c.queue.push({ kind: 'unit', id: pickUnit(s, c).id });
   };
   if (danger && regs < wantRegs * 1.5 && fac.gold > 0) return unit();
   if (cities.length + settlers < wantCities(s) && c.pop >= 2 && !settlers && bestSite(s, f, c.tile, 8) >= 0) {
@@ -492,9 +470,10 @@ async function campaign(s: GameState, a: Army, h: AiHooks, bold: number): Promis
       x.regs.length + a.regs.length <= ARMY_CAP &&
       g.dist(x.tile, a.tile) <= 9,
   );
+  const engines = hasEngines(a.regs);
   const targets = s.cities
     .filter((c) => c.owner !== f && atWar(s, f, c.owner))
-    .map((c) => ({ c, d: g.dist(c.tile, a.tile), def: defencePower(s, c.tile) }))
+    .map((c) => ({ c, d: g.dist(c.tile, a.tile), def: defencePower(s, c.tile, engines) }))
     .sort((x, y) => x.d + x.def * 0.12 - (y.d + y.def * 0.12));
   const pals = armiesOf(s, f)
     .filter((x) => x !== a && x.kind === 'army' && !cityAt(s, x.tile) && g.dist(x.tile, a.tile) <= 2)
@@ -517,7 +496,14 @@ async function campaign(s: GameState, a: Army, h: AiHooks, bold: number): Promis
   if (!base) return;
   if (mates.length && a.id > mates[0].id && nearby(mates[0])) return go(s, a, mates[0].tile, h);
   const own = tileFaction(s, a.tile) === f;
-  if ((!own || sea) && !cityAt(s, a.tile)) await go(s, a, base.tile, h);
+  if (cityAt(s, a.tile)) return;
+  if (!own || sea) return go(s, a, base.tile, h);
+  // With nothing else to do, see to the regiments.
+  if (!outdated(s, a)) return;
+  const room = cities.find(
+    (c) => g.dist(c.tile, a.tile) <= 5 && (armyAt(s, c.tile)?.regs.length ?? 0) + a.regs.length <= ARMY_CAP,
+  );
+  if (room) await go(s, a, room.tile, h);
 }
 
 export async function aiTurn(s: GameState, f: number, h: AiHooks): Promise<void> {
@@ -525,6 +511,9 @@ export async function aiTurn(s: GameState, f: number, h: AiHooks): Promise<void>
   if (!fac.alive) return;
   aiResearch(s, f);
   await diplomacy(s, f, h);
+  // New training first: it does more for the money, and equipment then goes to the better regiments.
+  outfit(s, f, true);
+  outfit(s, f, false);
   for (const a of armiesOf(s, f)) {
     if (!s.armies.includes(a) || s.winner) continue;
     if (a.kind === 'settler') await settlerTurn(s, a, h);
