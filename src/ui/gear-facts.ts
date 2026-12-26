@@ -30,7 +30,8 @@ export interface Effect {
   /** Whether it helps the regiment that carries it. */
   good: boolean;
 }
-const signed = (v: number, unit = ''): string => `${v < 0 ? '−' : '+'}${Math.abs(Math.round(v))}${unit}`;
+const signed = (v: number, unit = ''): string =>
+  `${v < 0 ? '−' : '+'}${Math.abs(Math.round(v * 10) / 10)}${unit}`;
 
 /** Every effect as a short text, such as "+7 defence", the good ones first. */
 export function effects(g: Gear | Banner): Effect[] {
@@ -41,9 +42,9 @@ export function effects(g: Gear | Banner): Effect[] {
     out.push({ text: `${value} ${name}`, good: up !== !!low });
   };
   for (const [k, v] of Object.entries(g.add ?? {}) as [GearStat, number][])
-    put(k, k === 'ap' ? signed(v * 100, '%') : signed(v), v > 0);
+    put(k, k === 'ap' ? signed(Math.round(v * 100), '%') : signed(v), v > 0);
   for (const [k, v] of Object.entries(g.mul ?? {}) as [GearStat, number][])
-    put(k, signed((v - 1) * 100, '%'), v > 1);
+    put(k, signed(Math.round((v - 1) * 100), '%'), v > 1);
   const a = 'aura' in g ? g.aura : undefined;
   if (a?.friends)
     out.push({ text: `${signed(a.friends)} morale for itself and friends within ${a.range} m`, good: true });
@@ -52,6 +53,16 @@ export function effects(g: Gear | Banner): Effect[] {
     out.push({ text: `${signed(a.fallen)} morale for friends within ${a.range} m if it runs`, good: false });
   return out.sort((x, y) => Number(y.good) - Number(x.good));
 }
+
+export const KINDS: Gear['kind'][] = ['weapon', 'ammunition', 'shield', 'armour', 'mount', 'training'];
+export const KIND_NAME: Record<Gear['kind'], string> = {
+  weapon: 'Weapon',
+  ammunition: 'Ammunition',
+  shield: 'Shield',
+  armour: 'Armour',
+  mount: 'Mount',
+  training: 'Training',
+};
 
 const ICONS: Record<Gear['kind'], string> = {
   weapon: 'infantry',
