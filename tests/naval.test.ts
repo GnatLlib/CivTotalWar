@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aiTurn, type AiHooks } from '../src/campaign/ai';
 import { applyOutcome, autoResolve, buildSetup, odds, sidesOf } from '../src/campaign/encounter';
+import { generateMap } from '../src/campaign/mapgen';
 import { newGame } from '../src/campaign/newgame';
 import {
   advance,
@@ -27,6 +28,7 @@ import {
 } from '../src/campaign/rules';
 import { refit } from '../src/campaign/turn';
 import type { Army, Encounter, GameState } from '../src/campaign/types';
+import { gridFor } from '../src/core/hex';
 
 const W = 34;
 const at = (c: number, r: number): number => r * W + c;
@@ -482,5 +484,32 @@ describe('rival nations', () => {
     }
     expect(goal.owner).toBe(1);
     expect(cityAt(s, goal.tile)).toBe(goal);
+  });
+});
+
+describe('islands', () => {
+  it('lie off every new map, clear of the mainland, some of them beyond the ocean', () => {
+    let beyond = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const m = generateMap(44, 30, seed * 7919, 5, 6),
+        g = gridFor(44, 30);
+      const flood = (from: number, ok: (i: number) => boolean): Set<number> => {
+        const seen = new Set([from]),
+          todo = [from];
+        while (todo.length)
+          for (const n of g.adj(todo.pop()!))
+            if (!seen.has(n) && ok(n)) {
+              seen.add(n);
+              todo.push(n);
+            }
+        return seen;
+      };
+      const main = flood(m.starts[0], (i) => !isWater(m.tiles[i])),
+        coastal = flood(m.starts[0], (i) => m.tiles[i].t !== 'ocean'),
+        isles = [...m.tiles.keys()].filter((i) => !isWater(m.tiles[i]) && !main.has(i));
+      expect(isles.length).toBeGreaterThan(8);
+      if (isles.some((i) => !coastal.has(i))) beyond++;
+    }
+    expect(beyond).toBeGreaterThan(15);
   });
 });

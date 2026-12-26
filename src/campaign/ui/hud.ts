@@ -138,7 +138,8 @@ export function renderAdvice(ui: CampaignUi, el: HTMLElement): void {
   else if (s.turn < 26 && a.some((x) => x.regs.length > 5))
     t = 'To split an army, pick some regiment cards, then right-click where they should go.';
   else if (s.turn < 45 && ui.me.techs.includes(TERRAIN.coast.sail!) && !a.some((x) => atSea(s, x)))
-    t = 'Your people can sail. Right-click a coast tile to board ships, then any shore to land.';
+    t =
+      'Your people can sail. Right-click a coast tile to board ships, then any shore to land. Islands are good sites for settlers.';
   el.hidden = ui.adviceOff || !t;
   el.replaceChildren(
     h('p', {}, t),

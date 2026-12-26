@@ -16,6 +16,50 @@ const quantile = (v: number[], q: number): number =>
 
 export const passable = (t: Tile): boolean => t.t !== 'ocean' && t.t !== 'coast' && !t.mountain;
 
+/**
+ * Small islands off the mainland, as land worth sailing to. The first half lie beyond open ocean, the
+ * rest can be reached along the coast. They draw on their own random numbers, so the mainland's
+ * terrain is the same as it would be without them.
+ */
+function raiseIslands(w: number, h: number, land: boolean[], rng: Rng): Uint8Array {
+  const g = gridFor(w, h),
+    isle = new Uint8Array(g.size),
+    want = Math.round((w * h) / 260);
+  /** Room for an island tile: `gap` tiles of water to the mainland, 3 to other islands. */
+  const free = (i: number, gap: number, own?: Set<number>): boolean => {
+    const c = i % w,
+      r = (i / w) | 0;
+    return (
+      c > 1 &&
+      r > 1 &&
+      c < w - 2 &&
+      r < h - 2 &&
+      g.within(i, gap).every((k) => !land[k]) &&
+      g.within(i, 3).every((k) => !isle[k] || own?.has(k))
+    );
+  };
+  const raise = (upTo: number, gap: number): void => {
+    for (const first of rng.shuffle([...isle.keys()])) {
+      if (count >= upTo) return;
+      if (!free(first, gap)) continue;
+      const own = new Set([first]),
+        size = 5 + rng.int(6);
+      for (let tries = 0; own.size < size && tries < 60; tries++) {
+        const n = rng.pick(g.adj(rng.pick([...own])));
+        if (free(n, gap, own)) own.add(n);
+      }
+      // Anything smaller could not feed a city.
+      if (own.size < 4) continue;
+      for (const i of own) isle[i] = 1;
+      count++;
+    }
+  };
+  let count = 0;
+  raise(Math.floor(want / 2), 3);
+  raise(want, 2);
+  return isle;
+}
+
 export function generateMap(
   w: number,
   h: number,
@@ -46,6 +90,8 @@ export function generateMap(
       r = (i / w) | 0;
     return e > sea && c > 0 && r > 0 && c < w - 1 && r < h - 1;
   });
+  const isleRng = new Rng(seed ^ 0x15a4d),
+    isle = raiseIslands(w, h, land, isleRng);
 
   const ridge = elev.map((_, i) => 1 - Math.abs(fbm(nR, g.cx[i] * 0.13, g.cz[i] * 0.13, 4) - 0.5) * 2);
   const landIdx = [...land.keys()].filter((i) => land[i]);
@@ -69,7 +115,7 @@ export function generateMap(
       ruin: false,
       camp: false,
     };
-    if (land[i]) {
+    if (land[i] || isle[i]) {
       const lat = Math.abs(z / g.worldH - 0.5) * 2;
       const temp = 1 - lat + (fbm(nT, x * 0.1, z * 0.1, 3) - 0.5) * 0.45;
       const moist = fbm(nM, x * 0.11, z * 0.11, 4);
@@ -89,7 +135,7 @@ export function generateMap(
       const f = fbm(nF, x * 0.22, z * 0.22, 3);
       tile.forest =
         !tile.mountain && tile.t !== 'desert' && tile.t !== 'snow' && f > (tile.t === 'grass' ? 0.55 : 0.6);
-    } else if (g.adj(i).some((n) => land[n])) tile.t = 'coast';
+    } else if (g.adj(i).some((n) => land[n] || isle[n])) tile.t = 'coast';
     tiles.push(tile);
   }
 
@@ -119,11 +165,13 @@ export function generateMap(
     id++;
   }
 
-  // Resources
-  for (let i = 0; i < g.size; i++) {
+  // Resources: the mainland and its coast first, then the islands from their own random numbers.
+  const main = [...tiles.keys()].filter((i) => land[i] || g.adj(i).some((n) => land[n])),
+    far = [...tiles.keys()].filter((i) => isle[i] || (!land[i] && g.adj(i).some((n) => isle[n])));
+  const place = (i: number, rng: Rng, chance: number): void => {
     const t = tiles[i];
-    if (t.mountain || t.t === 'snow' || t.t === 'ocean') continue;
-    if (!rng.chance(t.t === 'coast' ? 0.12 : 0.17)) continue;
+    if (t.mountain || t.t === 'snow' || t.t === 'ocean' || t.res) return;
+    if (!rng.chance(t.t === 'coast' ? 0.12 : chance)) return;
     let opts: ResourceId[];
     if (t.t === 'coast') opts = ['fish'];
     else if (t.forest) opts = ['deer', 'deer', 'wine'];
@@ -132,7 +180,9 @@ export function generateMap(
     else if (t.t === 'tundra') opts = ['deer', 'iron', 'horses'];
     else opts = ['wheat', 'wheat', 'cattle', 'cattle', 'horses', 'wine'];
     t.res = rng.pick(opts);
-  }
+  };
+  for (const i of main) place(i, rng, 0.17);
+  for (const i of far) place(i, isleRng, 0.3);
 
   // Starts: fertile tiles, spread as far apart as possible.
   const fert = (i: number): number =>
