@@ -5,15 +5,18 @@ import { ARMY_CAP, UNITS } from '../../data/units';
 import { h, hex, tooltip } from '../../ui/dom';
 import { unitIcon } from '../../ui/icons';
 import { ask } from '../../ui/modal';
-import { armyMen, atWar, canFound, cityAt, civOf, foundCity, log, maxMp, removeArmy } from '../rules';
+import { armyMen, atSea, atWar, canFound, cityAt, civOf, foundCity, log, maxMp, removeArmy } from '../rules';
 import type { Army } from '../types';
 import type { CampaignUi } from './context';
 import { panelHead, n1 } from './format';
+import { shipIcon } from './sea';
 
 export function armyPanel(ui: CampaignUi, a: Army): void {
   const s = ui.s,
     civ = civOf(s, a.owner),
-    mine = a.owner === 0;
+    mine = a.owner === 0,
+    sea = atSea(s, a);
+  const aboard = (text: string): HTMLElement => h('p.aboard', { html: `${shipIcon}<span>${text}</span>` });
   const act = (
     label: string,
     key: string,
@@ -39,7 +42,7 @@ export function armyPanel(ui: CampaignUi, a: Army): void {
       panelHead(
         ui,
         a.kind === 'settler' ? 'Settlers' : 'Scouts',
-        mine ? `${n1(a.mp)} of ${maxMp(a)} movement` : civ.name,
+        mine ? `${n1(a.mp)} of ${maxMp(s, a)} movement` : civ.name,
         civ.color,
       ),
       h(
@@ -49,6 +52,7 @@ export function armyPanel(ui: CampaignUi, a: Army): void {
           ? 'They can found a new city, at least 3 tiles from any other.'
           : 'Fast, unarmed explorers. They may cross closed borders.',
       ),
+      sea ? aboard(mine ? 'Aboard ship. Landing takes the rest of the turn.' : 'Aboard ship.') : '',
       ...(mine
         ? [
             h(
@@ -103,9 +107,16 @@ export function armyPanel(ui: CampaignUi, a: Army): void {
     panelHead(
       ui,
       a.owner === s.raiders ? 'Raiders' : `${gen.name}’s army`,
-      `${mine ? `Rank ${gen.level} general · ${n1(a.mp)} of ${maxMp(a)} movement` : civ.name} · ${armyMen(a)} men`,
+      `${mine ? `Rank ${gen.level} general · ${n1(a.mp)} of ${maxMp(s, a)} movement` : civ.name} · ${armyMen(a)} men`,
       civ.color,
     ),
+    sea
+      ? aboard(
+          mine
+            ? 'Aboard ship. Landing takes the rest of the turn, attacking from the sea is a disadvantage, and nobody recovers here.'
+            : 'Aboard ship. No battles are fought at sea.',
+        )
+      : '',
     h('div.cards', {}, ...cards),
     mine
       ? h(

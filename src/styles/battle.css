@@ -194,6 +194,24 @@
   outline: 2px solid var(--brass);
   z-index: 2;
 }
+.banner .veil {
+  display: none;
+}
+.banner.hid {
+  background: color-mix(in srgb, var(--c) 45%, #0c151ccc);
+  border: 1px dashed var(--patina);
+}
+.banner.hid .veil {
+  display: block;
+  color: var(--patina);
+  font-size: 15px;
+}
+.ucard.hid {
+  border: 1px dashed var(--patina);
+}
+.ucard.hid .state {
+  color: var(--patina);
+}
 .banner.waver {
   animation: blink 0.7s infinite alternate;
 }

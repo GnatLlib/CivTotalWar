@@ -3,9 +3,10 @@
 import { audio } from '../../audio';
 import { clamp } from '../../core/noise';
 import { TECH } from '../../data/techs';
+import { TERRAIN } from '../../data/terrain';
 import { h, hex, onColor, tooltip } from '../../ui/dom';
 import { icon } from '../../ui/icons';
-import { armiesOf, armyUpkeep, citiesOf, civOf, factionReport } from '../rules';
+import { armiesOf, armyUpkeep, atSea, citiesOf, civOf, factionReport } from '../rules';
 import type { CampaignUi } from './context';
 import { diplomacy } from './diplomacy';
 import { n1, signed } from './format';
@@ -136,6 +137,9 @@ export function renderAdvice(ui: CampaignUi, el: HTMLElement): void {
     t = 'Click a tile inside your borders to build a farm, mine or pasture on it for gold.';
   else if (s.turn < 26 && a.some((x) => x.regs.length > 5))
     t = 'To split an army, pick some regiment cards, then right-click where they should go.';
+  else if (s.turn < 45 && ui.me.techs.includes(TERRAIN.coast.sail!) && !a.some((x) => atSea(s, x)))
+    t =
+      'Your people can sail. Right-click a coast tile to board ships, then any shore to land. Islands are good sites for settlers.';
   el.hidden = ui.adviceOff || !t;
   el.replaceChildren(
     h('p', {}, t),

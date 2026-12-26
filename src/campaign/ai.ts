@@ -1,9 +1,12 @@
+import { TERRAIN } from '../data/terrain';
 import { ARMY_CAP, UNITS, type UnitDef } from '../data/units';
 
 import {
+  accessible,
   armiesOf,
   armyAt,
   armyPower,
+  atSea,
   atWar,
   availableBuildings,
   availableUnits,
@@ -25,7 +28,9 @@ import {
   gridOf,
   IMPROVE_COST,
   improve,
+  isWater,
   itemCost,
+  LANDING_STRENGTH,
   makePeace,
   militaryPower,
   orderMove,
@@ -99,18 +104,35 @@ function siteScore(s: GameState, f: number, i: number): number {
   }
   return v;
 }
+/** The best place for a city that f's settlers can get to, or -1. Looks overseas once the land nearby is full. */
 export function bestSite(s: GameState, f: number, from: number, radius: number): number {
+  const reach = accessible(s, f, from),
+    near = searchSites(s, f, from, radius, 1.3, reach);
+  // Ships cover the distance faster, so it counts for less.
+  return near >= 0 || !s.factions[f].techs.includes(TERRAIN.coast.sail!)
+    ? near
+    : searchSites(s, f, from, 16, 0.8, reach);
+}
+function searchSites(
+  s: GameState,
+  f: number,
+  from: number,
+  radius: number,
+  distCost: number,
+  reach: Uint8Array,
+): number {
   const g = gridOf(s);
   let best = -1,
     bv = 16;
   for (const i of g.within(from, radius)) {
+    if (!reach[i]) continue;
     const v = siteScore(s, f, i);
     if (v < 0) continue;
     const crowd = s.cities.some((c) => g.dist(c.tile, i) < 4) ? 4 : 0;
     const enemy = s.armies.some((a) => a.kind === 'army' && atWar(s, f, a.owner) && g.dist(a.tile, i) <= 2)
       ? 12
       : 0;
-    const score = v - g.dist(from, i) * 1.3 - crowd - enemy;
+    const score = v - g.dist(from, i) * distCost - crowd - enemy;
     if (score > bv) {
       bv = score;
       best = i;
@@ -278,6 +300,18 @@ async function go(s: GameState, a: Army, dest: number, h: AiHooks): Promise<void
   if (r.encounter) await h.fight(r.encounter);
 }
 
+/** Make for the nearest land that will have us, our own if possible. Ships are no place to wait. */
+async function goAshore(s: GameState, a: Army, h: AiHooks): Promise<void> {
+  if (!atSea(s, a)) return;
+  const g = gridOf(s),
+    far = (i: number): number => g.dist(i, a.tile) + (tileFaction(s, i) === a.owner ? 0 : 4);
+  const land = g
+    .within(a.tile, 8)
+    .filter((i) => !isWater(s.tiles[i]) && !s.tiles[i].mountain && !armyAt(s, i) && !cityAt(s, i))
+    .sort((x, y) => far(x) - far(y));
+  for (const i of land.slice(0, 12)) if (findPath(s, a, i)) return go(s, a, i, h);
+}
+
 async function settlerTurn(s: GameState, a: Army, h: AiHooks): Promise<void> {
   const noCity = !citiesOf(s, a.owner).length;
   if (noCity && !canFound(s, a.owner, a.tile)) {
@@ -297,8 +331,10 @@ async function settlerTurn(s: GameState, a: Army, h: AiHooks): Promise<void> {
         c.pop++;
         removeArmy(s, a);
       } else if (!c) {
-        const home = citiesOf(s, a.owner)[0];
+        const home = citiesOf(s, a.owner)[0],
+          before = a.tile;
         if (home) await go(s, a, home.tile, h);
+        if (s.armies.includes(a) && a.tile === before) await goAshore(s, a, h);
       }
     }
     return;
@@ -314,7 +350,7 @@ async function scoutTurn(s: GameState, a: Army, h: AiHooks): Promise<void> {
   }
   const g = gridOf(s);
   const ruins = g.within(a.tile, 7).filter((i) => s.tiles[i].ruin && findPath(s, a, i));
-  const near = g.within(a.tile, 4).filter((i) => findPath(s, a, i)?.length);
+  const near = g.within(a.tile, 4).filter((i) => !isWater(s.tiles[i]) && findPath(s, a, i)?.length);
   if (ruins.length) await go(s, a, ruins.sort((x, y) => g.dist(a.tile, x) - g.dist(a.tile, y))[0], h);
   else if (near.length)
     await go(
@@ -345,7 +381,9 @@ async function armyTurn(s: GameState, army: Army, h: AiHooks): Promise<void> {
     const threat = threatAt(s, f, home.tile, 3);
     if (threat > 0) {
       const foe = s.armies
-        .filter((x) => x.kind === 'army' && atWar(s, f, x.owner) && g.dist(x.tile, home.tile) <= 2)
+        .filter(
+          (x) => x.kind === 'army' && atWar(s, f, x.owner) && !atSea(s, x) && g.dist(x.tile, home.tile) <= 2,
+        )
         .sort((x, y) => armyPower(x) - armyPower(y))[0];
       if (foe && armyPower(a) > defencePower(s, foe.tile) * bold && !cityAt(s, foe.tile))
         await go(s, a, foe.tile, h);
@@ -370,9 +408,46 @@ async function armyTurn(s: GameState, army: Army, h: AiHooks): Promise<void> {
   const garrison = a !== army ? army : null;
   const start = a.tile;
   await campaign(s, a, h, bold);
+  if (s.armies.includes(a) && a.tile === start && a.mp > 0) await goAshore(s, a, h);
   if (garrison && s.armies.includes(a) && a.tile === start && a.regs.length) {
     if (s.armies.includes(garrison) && garrison.tile === start) rejoin(s, garrison, a);
   }
+}
+
+/** A route worth taking: not a voyage round the continent because friends are blocking the road. */
+function sensiblePath(s: GameState, a: Army, dest: number): number[] | null {
+  const p = findPath(s, a, dest);
+  const tooFar = p && p.length > gridOf(s).dist(a.tile, dest) * 2 + 6 && p.some((i) => isWater(s.tiles[i]));
+  return tooFar ? null : p;
+}
+
+/**
+ * Send an army against an enemy city. Storming it straight from the ships costs strength, so unless the
+ * army is far stronger it lands nearby first and attacks from there. Returns false if neither is possible.
+ */
+async function attackCity(
+  s: GameState,
+  a: Army,
+  city: City,
+  h: AiHooks,
+  strongEnoughToStorm: boolean,
+): Promise<boolean> {
+  const path = sensiblePath(s, a, city.tile);
+  if (!path) return false;
+  const from = path.length > 1 ? path[path.length - 2] : a.tile;
+  if (isWater(s.tiles[from]) && !strongEnoughToStorm) {
+    const g = gridOf(s);
+    const beach = g
+      .within(city.tile, 2)
+      .filter((i) => !isWater(s.tiles[i]) && !armyAt(s, i) && !cityAt(s, i) && !civilianAt(s, i))
+      .sort((x, y) => g.dist(x, city.tile) - g.dist(y, city.tile) || g.dist(x, a.tile) - g.dist(y, a.tile))
+      .find((i) => findPath(s, a, i));
+    if (beach === undefined) return false;
+    await go(s, a, beach, h);
+    return true;
+  }
+  await go(s, a, city.tile, h);
+  return true;
 }
 
 async function campaign(s: GameState, a: Army, h: AiHooks, bold: number): Promise<void> {
@@ -382,17 +457,24 @@ async function campaign(s: GameState, a: Army, h: AiHooks, bold: number): Promis
   const strength = a.regs.reduce((n, r) => n + r.men / UNITS[r.type].men, 0) / Math.max(1, a.regs.length);
 
   const foes = s.armies.filter(
-    (x) => x.kind === 'army' && atWar(s, f, x.owner) && g.dist(x.tile, a.tile) <= 5 && !cityAt(s, x.tile),
+    (x) =>
+      x.kind === 'army' &&
+      atWar(s, f, x.owner) &&
+      !atSea(s, x) &&
+      g.dist(x.tile, a.tile) <= 5 &&
+      !cityAt(s, x.tile),
   );
+  const sea = atSea(s, a),
+    ashore = sea ? LANDING_STRENGTH : 1;
   for (const x of foes.sort((m, n) => g.dist(m.tile, a.tile) - g.dist(n.tile, a.tile)))
-    if (p > defencePower(s, x.tile) * bold && findPath(s, a, x.tile)) return go(s, a, x.tile, h);
+    if (p * ashore > defencePower(s, x.tile) * bold && sensiblePath(s, a, x.tile)) return go(s, a, x.tile, h);
 
   const cities = citiesOf(s, f);
   const hot = cities
     .map((c) => ({ c, t: threatAt(s, f, c.tile, 3) }))
     .filter((x) => x.t > 0 && g.dist(x.c.tile, a.tile) <= 8)
     .sort((x, y) => y.t - x.t)[0];
-  if (hot && hot.c.tile !== a.tile && findPath(s, a, hot.c.tile)) return go(s, a, hot.c.tile, h);
+  if (hot && hot.c.tile !== a.tile && sensiblePath(s, a, hot.c.tile)) return go(s, a, hot.c.tile, h);
 
   const base = cities.slice().sort((x, y) => g.dist(x.tile, a.tile) - g.dist(y.tile, a.tile))[0];
   if (strength < 0.55 && base) {
@@ -406,6 +488,7 @@ async function campaign(s: GameState, a: Army, h: AiHooks, bold: number): Promis
       x !== a &&
       x.kind === 'army' &&
       !cityAt(s, x.tile) &&
+      atSea(s, x) === sea &&
       x.regs.length + a.regs.length <= ARMY_CAP &&
       g.dist(x.tile, a.tile) <= 9,
   );
@@ -417,15 +500,13 @@ async function campaign(s: GameState, a: Army, h: AiHooks, bold: number): Promis
     .filter((x) => x !== a && x.kind === 'army' && !cityAt(s, x.tile) && g.dist(x.tile, a.tile) <= 2)
     .reduce((n, x) => n + armyPower(x), 0);
   for (const t of targets.slice(0, 3)) {
-    if (t.d > 16 || p + pals < t.def * bold) continue;
-    if (findPath(s, a, t.c.tile)) return go(s, a, t.c.tile, h);
+    // A fleet that has set out may have to sail away from its target first; it does not turn back for that.
+    if (t.d > (sea ? 22 : 16) || p + pals < t.def * bold) continue;
+    if (await attackCity(s, a, t.c, h, (p + pals) * LANDING_STRENGTH > t.def * bold)) return;
   }
-  if (
-    targets.length &&
-    mates.length &&
-    a.regs.length <= mates[0].regs.length &&
-    findPath(s, a, mates[0].tile)
-  )
+  // Joining up is not worth a boarding: one of the two would soon turn round.
+  const nearby = (x: Army): boolean => !!findPath(s, a, x.tile)?.every((i) => isWater(s.tiles[i]) === sea);
+  if (targets.length && mates.length && a.regs.length <= mates[0].regs.length && nearby(mates[0]))
     return go(s, a, mates[0].tile, h);
 
   const camps = [...s.tiles.keys()]
@@ -434,9 +515,9 @@ async function campaign(s: GameState, a: Army, h: AiHooks, bold: number): Promis
   for (const c of camps.slice(0, 2)) if (findPath(s, a, c)) return go(s, a, c, h);
 
   if (!base) return;
-  if (mates.length && findPath(s, a, mates[0].tile) && a.id > mates[0].id) return go(s, a, mates[0].tile, h);
+  if (mates.length && a.id > mates[0].id && nearby(mates[0])) return go(s, a, mates[0].tile, h);
   const own = tileFaction(s, a.tile) === f;
-  if (!own && !cityAt(s, a.tile)) await go(s, a, base.tile, h);
+  if ((!own || sea) && !cityAt(s, a.tile)) await go(s, a, base.tile, h);
 }
 
 export async function aiTurn(s: GameState, f: number, h: AiHooks): Promise<void> {
@@ -491,8 +572,7 @@ export async function raiderTurn(s: GameState, h: AiHooks): Promise<void> {
             !civilianAt(s, k) &&
             !cityAt(s, k) &&
             !s.tiles[k].mountain &&
-            s.tiles[k].t !== 'coast' &&
-            s.tiles[k].t !== 'ocean',
+            !isWater(s.tiles[k]),
         );
       if (free !== undefined) spawnRaiders(s, free, regs);
     }
@@ -502,7 +582,7 @@ export async function raiderTurn(s: GameState, h: AiHooks): Promise<void> {
     const p = armyPower(a);
     const goals = [
       ...s.armies
-        .filter((x) => x.owner !== f && g.dist(x.tile, a.tile) <= 5 && !cityAt(s, x.tile))
+        .filter((x) => x.owner !== f && !atSea(s, x) && g.dist(x.tile, a.tile) <= 5 && !cityAt(s, x.tile))
         .map((x) => ({ tile: x.tile, def: x.kind === 'army' ? defencePower(s, x.tile) : 0 })),
       ...s.cities
         .filter((c) => g.dist(c.tile, a.tile) <= 11 && c.unrest === 0)

@@ -4,13 +4,16 @@ import { UNITS, BATTLE_CAP } from '../data/units';
 import {
   armyById,
   armyAt,
+  atSea,
   atWar,
   captureCity,
   checkElimination,
   cityById,
+  civilianAt,
   civOf,
   gainGeneralXp,
   gridOf,
+  isWater,
   log,
   militia,
   newGeneralName,
@@ -30,40 +33,61 @@ export interface Sides {
   city: City | null;
   attFaction: number;
   defFaction: number;
+  /** The attack comes from ships. */
+  landing: boolean;
 }
 
-/** Everyone who takes part: the two armies in contact plus friends standing next to the field. */
+/**
+ * What troops lose by fighting their way ashore: no room to charge, wet bowstrings, shaken nerves.
+ * In simulated battles this is worth about a fifth of their strength; LANDING_STRENGTH is the same
+ * estimate for auto-resolve and the AI.
+ */
+const LANDING: Pick<SideMods, 'atk' | 'morale' | 'chargeMul' | 'ammoMul'> = {
+  atk: -3,
+  morale: -8,
+  chargeMul: 0.5,
+  ammoMul: 0.7,
+};
+const GENERAL_ATK = 1.5;
+
+/**
+ * Everyone who takes part: the two armies in contact plus friends standing next to the field. Forces
+ * aboard ships only join a landing, on the attacker's side.
+ */
 export function sidesOf(s: GameState, e: Encounter): Sides {
   const att = armyById(s, e.attacker)!,
     def = armyById(s, e.defender) ?? null,
     city = cityById(s, e.city) ?? null;
   const defFaction = city ? city.owner : def!.owner;
   const g = gridOf(s),
-    ring = new Set(g.adj(e.tile));
-  const help = (f: number, main: Army | null): Army[] =>
+    ring = new Set(g.adj(e.tile)),
+    landing = atSea(s, att);
+  const help = (f: number, main: Army | null, ships: boolean): Army[] =>
     s.armies.filter(
       (a) =>
         a.owner === f &&
         a.kind === 'army' &&
         a !== main &&
         ring.has(a.tile) &&
+        (ships || !atSea(s, a)) &&
         !s.cities.some((c) => c.tile === a.tile && c.owner === f && c !== city),
     );
   return {
     att,
-    attHelp: help(att.owner, att),
+    attHelp: help(att.owner, att, landing),
     def,
-    defHelp: help(defFaction, def),
+    defHelp: help(defFaction, def, false),
     city,
     attFaction: att.owner,
     defFaction,
+    landing,
   };
 }
 
 function modsFor(s: GameState, f: number, level: number): SideMods {
   const fac = s.factions[f];
   return {
-    atk: level * 1.5,
+    atk: level * GENERAL_ATK,
     armorMul: fac.techs.includes('steel') ? 1.1 : 1,
     morale:
       (fac.civ === 'macedon' ? 8 : 0) +
@@ -104,6 +128,13 @@ export function buildSetup(s: GameState, e: Encounter): BattleSetup {
   };
   const attS = side(d.attFaction, d.att, d.attHelp, null),
     defS = side(d.defFaction, d.def, d.defHelp, d.city);
+  if (d.landing) {
+    attS.mods.atk += LANDING.atk;
+    attS.mods.morale += LANDING.morale;
+    attS.mods.chargeMul *= LANDING.chargeMul;
+    attS.mods.ammoMul *= LANDING.ammoMul;
+  }
+  // No battle is fought on water; the types cannot tell.
   const biome: Biome = t.t === 'coast' || t.t === 'ocean' ? 'grass' : t.t;
   return {
     seed: withRng(s, (r) => r.int(1e9)),
@@ -114,12 +145,14 @@ export function buildSetup(s: GameState, e: Encounter): BattleSetup {
     forest: t.forest,
     city: d.city ? { name: d.city.name, walls: d.city.buildings.includes('walls'), pop: d.city.pop } : null,
     title: d.city
-      ? `Assault on ${d.city.name}`
-      : t.hill
-        ? 'Battle in the hills'
-        : t.forest
-          ? 'Battle in the woods'
-          : `Battle on the ${t.t === 'grass' ? 'grassland' : t.t}`,
+      ? `${d.landing ? 'Landing at' : 'Assault on'} ${d.city.name}`
+      : d.landing
+        ? 'Battle on the shore'
+        : t.hill
+          ? 'Battle in the hills'
+          : t.forest
+            ? 'Battle in the woods'
+            : `Battle on the ${t.t === 'grass' ? 'grassland' : t.t}`,
   };
 }
 
@@ -132,6 +165,8 @@ export function odds(setup: BattleSetup): [number, number] {
       return n + d.power * (u.men / d.men) * (1 + u.xp * 0.05);
     }, 0);
     if (sd.general) p = (p + 8) * (1 + sd.general.level * 0.04);
+    // The general's own bonus is counted above, so this is only what the situation adds or takes away.
+    p *= 1 + (sd.mods.atk - (sd.general?.level ?? 0) * GENERAL_ATK) * 0.05;
     return p * (1 + sd.mods.morale * 0.005) * (sd.mods.armorMul > 1 ? 1.05 : 1);
   };
   let d = pow(1);
@@ -261,16 +296,17 @@ export function applyOutcome(s: GameState, e: Encounter, setup: BattleSetup, o: 
 
 function retreat(s: GameState, a: Army, from: number): void {
   const g = gridOf(s);
-  const opts = g
-    .adj(a.tile)
-    .filter(
-      (n) =>
-        stepCost(s, n, a.owner) < Infinity &&
-        !armyAt(s, n) &&
-        n !== from &&
-        !s.cities.some((c) => c.tile === n && c.owner !== a.owner) &&
-        (tileFaction(s, n) < 0 || tileFaction(s, n) === a.owner || atWar(s, a.owner, tileFaction(s, n))),
-    );
+  const opts = g.adj(a.tile).filter(
+    (n) =>
+      // Beaten troops have no time to board ships.
+      !isWater(s.tiles[n]) &&
+      stepCost(s, n, a.owner) < Infinity &&
+      !armyAt(s, n) &&
+      (civilianAt(s, n)?.owner ?? a.owner) === a.owner &&
+      n !== from &&
+      !s.cities.some((c) => c.tile === n && c.owner !== a.owner) &&
+      (tileFaction(s, n) < 0 || tileFaction(s, n) === a.owner || atWar(s, a.owner, tileFaction(s, n))),
+  );
   opts.sort((x, y) => g.dist(y, from) - g.dist(x, from));
   if (!opts.length) {
     removeArmy(s, a);

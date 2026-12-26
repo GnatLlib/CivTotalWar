@@ -11,11 +11,13 @@ import {
   findPath,
   foundCity,
   gridOf,
+  isWater,
   makeReg,
   orderMove,
   reachable,
   score,
   spawn,
+  stepCost,
   declareWar,
   detach,
   armyMen,
@@ -40,7 +42,10 @@ function check(s: GameState): void {
   const seen = new Set<number>();
   for (const a of s.armies) {
     expect(a.tile).toBeGreaterThanOrEqual(0);
-    expect(passable(s.tiles[a.tile])).toBe(true);
+    // On land, or on water its nation knows how to sail.
+    expect(s.tiles[a.tile].mountain).toBe(false);
+    expect(stepCost(s, a.tile, a.owner)).toBeLessThan(Infinity);
+    if (a.owner === s.raiders) expect(isWater(s.tiles[a.tile])).toBe(false);
     if (a.kind === 'army') {
       expect(seen.has(a.tile), `two armies on tile ${a.tile} turn ${s.turn}`).toBe(false);
       seen.add(a.tile);
@@ -52,6 +57,9 @@ function check(s: GameState): void {
       }
       const c = cityAt(s, a.tile);
       if (c) expect(c.owner).toBe(a.owner);
+    } else {
+      const guard = armyAt(s, a.tile);
+      if (guard) expect(guard.owner, `civilians under a foreign army, turn ${s.turn}`).toBe(a.owner);
     }
   }
   for (const c of s.cities) {
