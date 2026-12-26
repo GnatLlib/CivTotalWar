@@ -1,4 +1,5 @@
 import { audio } from '../audio';
+import { volumeControls } from '../audio/controls';
 import { NO_MODS, type BattleSetup, type SideSetup } from '../battle/types';
 import type { Difficulty, NewGame } from '../campaign/types';
 import { CIVS, CIV } from '../data/civs';
@@ -90,6 +91,7 @@ export function mainMenu(host: MenuHost): () => void {
         : null,
       h('button.plain', { onclick: go(() => quickBattle(host)) }, 'Quick battle'),
       h('button.plain', { onclick: go(howToPlay) }, 'How to play'),
+      volumeControls(),
     ),
   );
   ui.append(el);
