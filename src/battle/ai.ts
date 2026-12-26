@@ -1,10 +1,19 @@
 import { clamp } from '../core/noise';
+import { Rng } from '../core/rng';
+import { FIELD_D, FIELD_W } from './field';
 import { angleTo, HOME, type BattleSim, type BUnit } from './sim';
+import { STEALTH } from './stealth';
 
 const isFoot = (u: BUnit): boolean => u.def.cls === 'infantry' || u.def.cls === 'spear';
 const isHorse = (u: BUnit): boolean => u.def.cls === 'cavalry';
 
-/** Commands one side of a battle. Call update() about once a second of battle time. */
+/** Longest an ambush waits for the enemy to come within reach. */
+const AMBUSH_PATIENCE = 150;
+
+/**
+ * Commands one side of a battle. Call update() about once a second of battle time. It must only ever look at
+ * enemies through visible(), so that it knows no more than a player would.
+ */
 export class BattleAI {
   private readonly stage = new Map<
     number,
@@ -13,21 +22,40 @@ export class BattleAI {
   private readonly lane = new Map<number, number>();
   private committed = false;
   private firstShot = -1;
+  /** Regiments lying in wait, apart from the line. */
+  readonly waiting = new Set<BUnit>();
+  /** Until when a regiment that has just sprung an ambush keeps to its target. */
+  private readonly sprung = new Map<number, number>();
+  private lineFought = -1;
+  /** Places in the woods worth searching, and those already seen to be empty. */
+  private readonly haunts: { x: number; z: number }[] = [];
+  private readonly searched = new Set<number>();
+  private readonly searching = new Map<number, number>();
 
   constructor(
     private readonly sim: BattleSim,
     private readonly side: 0 | 1,
   ) {
+    const f = sim.field;
+    for (let j = 0; j < f.nz; j += 4)
+      for (let i = 0; i < f.nx; i += 4)
+        if (f.wood[j * f.nx + i]) this.haunts.push({ x: i * 4 - FIELD_W / 2, z: j * 4 - FIELD_D / 2 });
+    if (sim.phase === 'deploy' && side === 1 && !f.wall) this.layAmbush();
     for (const u of sim.units) if (u.side === side) this.lane.set(u.id, u.x);
   }
 
   update(): void {
     const { sim, side } = this;
     if (sim.phase !== 'fight') return;
-    const mine = sim.units.filter((u) => u.side === side && u.state === 'ready');
-    const foes = sim.units.filter((u) => u.side !== side && u.state === 'ready');
+    const foes = this.visible();
+    if (this.waiting.size) this.tendAmbush(foes);
+    const mine = sim.units.filter((u) => u.side === side && u.state === 'ready' && !this.waiting.has(u));
     if (!mine.length) return;
-    if (!foes.length) return;
+    if (!foes.length) {
+      // Attackers go looking for a hidden enemy. Defenders let him come, up to a point.
+      if (side === 0 || (!sim.field.wall && (this.committed || sim.time > 200))) this.search(mine);
+      return;
+    }
     const dir = side === 0 ? -1 : 1; // direction of the enemy along z
     const foot = mine.filter(isFoot),
       bows = mine.filter((u) => u.def.cls === 'missile'),
@@ -83,7 +111,7 @@ export class BattleAI {
       if (
         u.order.type === 'attack' &&
         sim.units[u.order.target].state === 'ready' &&
-        (u.melee > 0 || sim.gap(u, sim.units[u.order.target]) < 40)
+        (u.melee > 0 || sim.time < (this.sprung.get(u.id) ?? 0) || sim.gap(u, sim.units[u.order.target]) < 40)
       )
         continue;
       const d = gap(u);
@@ -99,11 +127,14 @@ export class BattleAI {
         );
         if (t) {
           claimed.set(t.id, (claimed.get(t.id) ?? 0) + 1);
-          sim.orderAttack(u, t, sim.gap(u, t) < 48 || (wall !== null && side === 0) || u.fired > 0.4);
+          // From hiding, rush in before walking gives the regiment away.
+          const near = sim.gap(u, t) < (u.hidden ? 62 : 48);
+          sim.orderAttack(u, t, near || (wall !== null && side === 0) || u.fired > 0.4);
         }
       } else if (side === 0 && !wall) {
         // Walk the line up together and stop short of contact.
-        const front = Math.max(...foes.filter((f) => !isHorse(f)).map((f) => f.cz * dir * -1), -200) * -dir;
+        const line = foes.some((f) => !isHorse(f)) ? foes.filter((f) => !isHorse(f)) : foes;
+        const front = Math.max(...line.map((f) => f.cz * dir * -1), -200) * -dir;
         const z = front - dir * 72;
         if ((z - u.cz) * dir > 10 && u.order.type !== 'move')
           sim.orderMove(u, this.lane.get(u.id)!, z, HOME[side], undefined, false);
@@ -186,7 +217,7 @@ export class BattleAI {
 
     // --- general ---
     if (gen) {
-      const winning = sim.ready(side) > sim.ready((1 - side) as 0 | 1) * 1.8;
+      const winning = sim.ready(side) > foes.reduce((n, f) => n + f.alive, 0) * 1.8;
       const shaky = mine.filter((u) => u.melee > 0 && u.morale < 24 && sim.gap(u, gen) < 65).length;
       if (shaky >= 1 && battleOn) sim.rally(side);
       const near = foes.slice().sort((a, b) => sim.gap(gen, a) - sim.gap(gen, b))[0];
@@ -204,6 +235,143 @@ export class BattleAI {
             sim.orderMove(gen, x, z, HOME[side], undefined, false);
         }
       }
+    }
+  }
+
+  /** The enemies this side can see. */
+  private visible(): BUnit[] {
+    return this.sim.units.filter((u) => u.side !== this.side && u.state === 'ready' && !u.hidden);
+  }
+
+  // ---------- ambushes ----------
+
+  /** Sometimes post a regiment or two in woods beside the line, more often on a wooded field. */
+  private layAmbush(): void {
+    const { sim, side } = this,
+      rng = new Rng(sim.setup.seed ^ 0xa3b5);
+    if (!rng.chance(sim.setup.forest ? 0.75 : 0.3)) return;
+    const own = sim.units.filter((u) => u.side === side);
+    // Leave an army alone that someone has already moved out of its zone.
+    if (own.some((u) => !sim.inDeployZone(side, u.z))) return;
+    const foot = own.filter(isFoot),
+      strikers = foot.filter((u) => u.def.cls === 'infantry'),
+      horse = own.filter((u) => isHorse(u) && !u.general);
+    const want = Math.min(2, Math.floor((foot.length + horse.length) / 4));
+    rng.shuffle(strikers);
+    rng.shuffle(horse);
+    const pool = strikers.flatMap((u, i) => (horse[i] ? [u, horse[i]] : [u])).slice(0, want);
+    if (!pool.length || foot.length < 3) return;
+    sim.deploy(side, pool);
+    const line = foot.filter((u) => !pool.includes(u)),
+      edge = Math.max(...line.map((u) => Math.abs(u.x) + sim.width(u) / 2), 20);
+    const posted: BUnit[] = [];
+    for (const u of pool) {
+      let best: { x: number; z: number } | null = null,
+        bv = 70;
+      for (const h of this.haunts) {
+        if (!sim.inDeployZone(side, h.z) || Math.abs(h.x) < edge + 8) continue;
+        const v = Math.abs(h.x) - edge + (Math.abs(h.z) - 44) * 0.6 + rng.range(0, 12);
+        if (v >= bv || !this.fits(u, h.x, h.z)) continue;
+        if (posted.some((o) => Math.hypot(o.x - h.x, o.z - h.z) < o.radius + u.radius)) continue;
+        bv = v;
+        best = h;
+      }
+      if (!best) continue;
+      sim.teleport(u, best.x, best.z, HOME[side]);
+      posted.push(u);
+    }
+    if (posted.length < pool.length) sim.deploy(side, posted);
+    for (const u of posted) if (u.hidden) this.waiting.add(u);
+  }
+  private fits(u: BUnit, x: number, z: number): boolean {
+    const slots = this.sim.slots(u, u.alive, u.files);
+    let n = 0;
+    for (const [lat, fwd] of slots)
+      if (this.sim.field.inWood(x + lat, z + fwd) && this.sim.field.inWood(x - lat, z - fwd)) n++;
+    return n >= slots.length * Math.min(1, STEALTH.cover + 0.1);
+  }
+  /** Strike when a target is in reach and looking the other way, and never wait for ever. */
+  private tendAmbush(foes: BUnit[]): void {
+    const { sim } = this;
+    const line = sim.units.filter((u) => u.side === this.side && !this.waiting.has(u) && u.state === 'ready');
+    if (this.lineFought < 0 && line.some((u) => u.melee > 0)) this.lineFought = sim.time;
+    const late =
+      sim.time > AMBUSH_PATIENCE ||
+      (this.lineFought >= 0 && sim.time - this.lineFought > 12) ||
+      !line.some((u) => u.def.cls !== 'siege');
+    for (const u of [...this.waiting]) {
+      let target: BUnit | null = null,
+        bv = 1e9;
+      const reach = isHorse(u) ? 70 : 42;
+      for (const f of foes) {
+        const edge = sim.gap(u, f) - u.radius - f.radius,
+          open = f.melee > 0 || sim.unitAspect(f, u.cx, u.cz) > 0;
+        if (edge > reach || (!open && edge > STEALTH.spotStill + 9)) continue;
+        const v = edge - (open ? 30 : 0) + (isHorse(u) && f.def.cls === 'spear' && !open ? 60 : 0);
+        if (v < bv) {
+          bv = v;
+          target = f;
+        }
+      }
+      if (!target && u.hidden && !late) continue;
+      this.waiting.delete(u);
+      if (!target || u.state !== 'ready') continue;
+      sim.orderAttack(u, target, true);
+      this.sprung.set(u.id, sim.time + STEALTH.surprise + 2);
+      if (isHorse(u)) this.stage.set(u.id, { goal: 'charge', target: target.id, until: sim.time + 30 });
+      // The line goes in with the ambush.
+      this.committed = true;
+    }
+  }
+
+  /** No enemy in sight: horse look through the woods one by one, everyone else moves from wood to wood. */
+  private search(mine: BUnit[]): void {
+    const { sim, haunts, searched } = this;
+    const movers = mine.filter((u) => u.def.cls !== 'siege');
+    if (!movers.length || !haunts.length) return;
+    haunts.forEach((h, i) => {
+      if (movers.some((u) => Math.hypot(u.cx - h.x, u.cz - h.z) < STEALTH.spotStill)) searched.add(i);
+    });
+    if (searched.size === haunts.length) searched.clear();
+    const taken = new Set<number>();
+    const next = (key: number, x: number, z: number): number => {
+      const old = this.searching.get(key);
+      let best = old !== undefined && !searched.has(old) ? old : -1,
+        bd = 1e9;
+      if (best < 0)
+        haunts.forEach((h, i) => {
+          const d = Math.hypot(h.x - x, h.z - z);
+          if (d < bd && !searched.has(i) && !taken.has(i)) {
+            bd = d;
+            best = i;
+          }
+        });
+      if (best >= 0) taken.add(best);
+      this.searching.set(key, best);
+      return best;
+    };
+    const go = (u: BUnit, x: number, z: number, run: boolean): void => {
+      const o = u.order;
+      if (u.melee <= 0 && (o.type !== 'move' || Math.hypot(o.x - x, o.z - z) > 12))
+        if (Math.hypot(u.cx - x, u.cz - z) > 6) sim.orderMove(u, x, z, undefined, undefined, run);
+    };
+    const horse = movers.filter((u) => isHorse(u) && !u.general),
+      foot = movers.filter((u) => !horse.includes(u));
+    for (const u of horse) {
+      const h = haunts[next(u.id, u.cx, u.cz)];
+      if (h) go(u, h.x, h.z, true);
+    }
+    if (!foot.length) return;
+    const x = foot.reduce((n, u) => n + u.cx, 0) / foot.length,
+      z = foot.reduce((n, u) => n + u.cz, 0) / foot.length;
+    const h = haunts[next(-1, x, z)];
+    if (!h) return;
+    const mid = foot.reduce((n, u) => n + this.lane.get(u.id)!, 0) / foot.length,
+      l = Math.hypot(h.x - x, h.z - z) || 1;
+    for (const u of foot) {
+      const back = u.general ? 34 : u.def.cls === 'missile' ? 20 : 0;
+      const side = (this.lane.get(u.id)! - mid) * 0.6;
+      go(u, h.x + side - ((h.x - x) / l) * back, h.z - ((h.z - z) / l) * back, false);
     }
   }
 
@@ -235,7 +403,7 @@ export class BattleAI {
     // Pull out of a stalled melee and come again.
     if (u.melee > 0 && u.impactT > 11 && u.impactT < 90 && st?.goal === 'charge') {
       const t = sim.units[st.target];
-      if (t.state === 'ready' && t.def.cls !== 'missile' && u.morale > 25) {
+      if (t.state === 'ready' && !t.hidden && t.def.cls !== 'missile' && u.morale > 25) {
         const dx = u.cx - t.cx,
           dz = u.cz - t.cz,
           l = Math.hypot(dx, dz) || 1;
@@ -246,7 +414,7 @@ export class BattleAI {
     }
     if (st && now < st.until) {
       const t = sim.units[st.target];
-      if (t.state === 'ready') {
+      if (t.state === 'ready' && !t.hidden) {
         if (st.goal === 'reform') {
           if (u.order.type === 'idle') {
             sim.orderAttack(u, t);

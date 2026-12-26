@@ -382,6 +382,11 @@ export function howToPlay(): void {
             {},
             'Men break before they die. Pin the enemy with infantry, then hit the flank or rear with cavalry. Keep horses away from spear fronts, and keep your general close but alive.',
           ),
+          h(
+            'p',
+            {},
+            'Regiments standing in woods are hidden until spotted. Charge from hiding to shock the enemy.',
+          ),
           keys([
             ['Left drag', 'Select several regiments'],
             ['Right click', 'March, or attack an enemy. Double-click to run'],

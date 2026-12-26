@@ -6,12 +6,16 @@ import { icon, unitIcon } from '../ui/icons';
 import { BattleAI } from './ai';
 import { FIELD_D, FIELD_W } from './field';
 import { ALIVE, angleTo, BattleSim, DT, HOME, type BUnit, type Formation } from './sim';
+import { unseen } from './stealth';
 import type { BattleOutcome, BattleSetup } from './types';
 import { BattleView } from './view';
 
 const MINE = 0x8ff0c0,
   HOVER_FOE = 0xff6b57,
   GHOST = 0xf2d16b;
+/** A struck-out eye, for regiments the enemy cannot see. */
+const HIDDEN_ICON =
+  '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C7 6 3.500 9.500 2 12c1.500 2.500 5 6 10 6s8.500-3.500 10-6c-1.500-2.500-5-6-10-6zm0 9.500a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7z" fill="currentColor"/><path d="M4 21 20 3" stroke="currentColor" stroke-width="2.600"/></svg>';
 
 interface Card {
   el: HTMLElement;
@@ -61,6 +65,7 @@ export class BattleScreen {
   private readonly bannerLayer = h('div.banners');
   private readonly off: (() => void)[] = [];
   private ended = false;
+  private lost = false;
 
   constructor(
     setup: BattleSetup,
@@ -90,6 +95,9 @@ export class BattleScreen {
   private mine(): BUnit[] {
     return this.sim.units.filter((u) => u.side === this.me);
   }
+  private unseen(id: number): boolean {
+    return unseen(this.sim, this.sim.units[id]);
+  }
   private sel(): BUnit[] {
     return [...this.selected].map((i) => this.sim.units[i]).filter((u) => u.state === 'ready');
   }
@@ -101,7 +109,7 @@ export class BattleScreen {
       a = s.sides[this.me],
       b = s.sides[1 - this.me];
     const bar = h('div.powerbar', { style: `--a:${hex(a.color)};--b:${hex(b.color)}` }, this.power);
-    tooltip(bar, () => 'Balance of power: troops still fighting on each side');
+    tooltip(bar, () => 'Balance of power: your troops still fighting against the enemies in sight');
     this.root.append(
       this.bannerLayer,
       h(
@@ -192,7 +200,7 @@ export class BattleScreen {
     for (const u of this.sim.units) {
       const el = h('button.banner', {
         style: `--c:${hex(s.sides[u.side].color)}`,
-        html: `${unitIcon(u.def.id)}<i></i>`,
+        html: `<span class="veil">${HIDDEN_ICON}</span>${unitIcon(u.def.id)}<i></i>`,
         'aria-label': u.name,
       });
       el.classList.toggle('foe', u.side !== this.me);
@@ -213,7 +221,7 @@ export class BattleScreen {
         h(
           'p',
           {},
-          'Select regiments and right-click to place them. Hold and drag the right button to draw a battle line.',
+          'Select regiments and right-click to place them. Hold and drag the right button to draw a battle line. Regiments placed in woods start hidden.',
         ),
       ),
       h('button.primary', { onclick: () => this.begin() }, 'Start battle'),
@@ -309,7 +317,7 @@ export class BattleScreen {
         'fire',
         'Fire at will',
         'F',
-        'Shoot any enemy in range',
+        'Shoot any enemy in range. Turn it off to keep archers hidden in the woods.',
         every((u) => !u.def.range || u.fireAtWill),
         () => this.cmd('fire'),
       );
@@ -390,7 +398,8 @@ export class BattleScreen {
     if (u.state === 'gone') return 'Destroyed';
     if (u.state === 'shattered') return 'Shattered';
     if (u.state === 'routing') return 'Routing';
-    if (u.melee > 0) return u.morale < 18 ? 'Wavering' : 'Fighting';
+    if (u.melee > 0) return u.morale < 18 ? 'Wavering' : u.shock > 0 ? 'Ambushed' : 'Fighting';
+    if (u.hidden) return u.moving ? 'Hidden, moving' : 'Hidden';
     if (u.shoot >= 0 || (u.order.type === 'breach' && !u.moving)) return 'Shooting';
     if (u.moving)
       return u.order.type === 'attack'
@@ -413,10 +422,14 @@ export class BattleScreen {
       c.el.classList.toggle('dead', u.state === 'gone' || u.state === 'shattered');
       c.el.classList.toggle('rout', u.state === 'routing');
       c.el.classList.toggle('melee', u.melee > 0);
-      c.state.textContent = u.state === 'routing' ? 'Routing' : '';
+      c.el.classList.toggle('hid', u.hidden);
+      c.state.textContent = u.state === 'routing' ? 'Routing' : u.hidden ? 'Hidden' : '';
     }
     const a = this.sim.ready(this.me),
-      b = this.sim.ready((1 - this.me) as 0 | 1);
+      b = this.sim.units.reduce(
+        (n, u) => n + (u.side !== this.me && u.state === 'ready' && !this.unseen(u.id) ? u.alive : 0),
+        0,
+      );
     this.power.style.width = `${(100 * a) / Math.max(1, a + b)}%`;
     const t = Math.floor(this.sim.time);
     this.clock.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -478,14 +491,16 @@ export class BattleScreen {
         c.fillRect(Math.min(X(s.x0), X(s.x1)), Y(f.wall.z) - 1, W / f.wall.segs.length, 3);
       }
     for (const u of this.sim.units) {
-      if (u.state === 'gone') continue;
+      if (u.state === 'gone' || this.unseen(u.id)) continue;
       const w = Math.max(5, (this.sim.width(u) * W) / FIELD_W);
       c.save();
       c.translate(X(u.cx), Y(u.cz));
       c.rotate(-u.face);
       c.globalAlpha = u.state === 'ready' ? 1 : 0.4;
       c.fillStyle = hex(this.sim.setup.sides[u.side].color);
-      c.fillRect(-w / 2, -2.5, w, 5);
+      // Your own hidden regiments are drawn hollow.
+      if (!u.hidden) c.fillRect(-w / 2, -2.5, w, 5);
+      else c.setLineDash([3, 2]);
       c.strokeStyle = this.selected.has(u.id) ? '#fff' : u.side === this.me ? '#cfe9dd' : '#0008';
       c.lineWidth = this.selected.has(u.id) ? 2 : 1;
       c.strokeRect(-w / 2, -2.5, w, 5);
@@ -643,6 +658,7 @@ export class BattleScreen {
       bd = 3.4 + this.view.rig.dist * 0.018;
     for (let i = 0; i < s.n; i++) {
       if (s.st[i] !== ALIVE || (foeOnly && s.units[s.unit[i]].side === this.me)) continue;
+      if (this.unseen(s.unit[i])) continue;
       const d = Math.hypot(s.px[i] - p.x, s.pz[i] - p.z);
       if (d < bd) {
         bd = d;
@@ -754,7 +770,7 @@ export class BattleScreen {
   }
   private attack(t: BUnit): void {
     const us = this.sel();
-    if (!us.length || this.sim.phase !== 'fight') return;
+    if (!us.length || this.sim.phase !== 'fight' || this.unseen(t.id)) return;
     us.forEach((u) => this.sim.orderAttack(u, t, true));
     audio.play('march');
   }
@@ -810,6 +826,8 @@ export class BattleScreen {
         this.consume();
       }
     }
+    if (this.hover >= 0 && this.unseen(this.hover)) this.hover = -1;
+    this.lookout();
     const marks = [...this.selected]
       .map((i) => ({ unit: this.sim.units[i], color: MINE }))
       .filter((m) => m.unit.state === 'ready');
@@ -834,7 +852,7 @@ export class BattleScreen {
       H = window.innerHeight;
     for (const [id, el] of this.banners) {
       const u = this.sim.units[id];
-      if (u.state === 'gone' || this.ended) {
+      if (u.state === 'gone' || this.ended || this.unseen(id)) {
         el.style.display = 'none';
         continue;
       }
@@ -850,8 +868,16 @@ export class BattleScreen {
       (el.lastElementChild as HTMLElement).style.transform = `scaleX(${clamp(u.alive / u.men0, 0, 1)})`;
       el.classList.toggle('on', this.selected.has(id));
       el.classList.toggle('rout', u.state !== 'ready');
+      el.classList.toggle('hid', u.hidden);
       el.classList.toggle('waver', u.state === 'ready' && u.morale < 18);
     }
+  }
+  /** Tell the player when the battle goes on but no enemy is in view. */
+  private lookout(): void {
+    if (this.sim.phase !== 'fight' || this.sim.setup.player === -1) return;
+    const lost = this.sim.blind[this.me] > 1;
+    if (lost && !this.lost) this.say('No enemy in sight. Search the woods.');
+    this.lost = lost;
   }
   private near(x: number, z: number): number {
     const t = this.view.rig.target,
@@ -903,6 +929,36 @@ export class BattleScreen {
         case 'rallied': {
           const u = this.sim.units[e.unit];
           if (u.side === this.me) this.say(`Your ${u.name} return to the fight.`, 'good');
+          break;
+        }
+        case 'ambush': {
+          const u = this.sim.units[e.unit],
+            t = this.sim.units[e.target],
+            m = u.side === this.me;
+          this.say(
+            m
+              ? `Ambush! Your ${u.name} surprise the enemy ${t.name}.`
+              : `Ambush! Enemy ${u.name} surprise your ${t.name}.`,
+            m ? 'good' : 'bad',
+          );
+          audio.play('horn');
+          break;
+        }
+        case 'discovered': {
+          const u = this.sim.units[e.unit],
+            m = u.side === this.me;
+          this.say(
+            m ? `Your ${u.name} have been discovered.` : `Enemy ${u.name} discovered in the woods.`,
+            m ? 'bad' : 'good',
+          );
+          break;
+        }
+        case 'scouted': {
+          const m = e.side === this.me;
+          this.say(
+            m ? 'Enemy scouts have found your hidden troops.' : 'Your scouts have found the enemy.',
+            m ? 'bad' : 'good',
+          );
           break;
         }
         case 'general':
