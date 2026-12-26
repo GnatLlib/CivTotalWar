@@ -6,9 +6,17 @@ export interface Yields {
   gold: number;
 }
 
-export const TERRAIN: Record<TerrainId, { name: string; color: number; y: Yields }> = {
-  ocean: { name: 'Ocean', color: 0x24506b, y: { food: 1, prod: 0, gold: 0 } },
-  coast: { name: 'Coast', color: 0xcdbb86, y: { food: 1, prod: 0, gold: 1 } },
+export interface TerrainDef {
+  name: string;
+  color: number;
+  y: Yields;
+  /** Water only: the technology that lets ships cross it. */
+  sail?: string;
+}
+
+export const TERRAIN: Record<TerrainId, TerrainDef> = {
+  ocean: { name: 'Ocean', color: 0x24506b, y: { food: 1, prod: 0, gold: 0 }, sail: 'mathematics' },
+  coast: { name: 'Coast', color: 0xcdbb86, y: { food: 1, prod: 0, gold: 1 }, sail: 'pottery' },
   grass: { name: 'Grassland', color: 0x6d9440, y: { food: 2, prod: 0, gold: 0 } },
   plains: { name: 'Plains', color: 0xb3a552, y: { food: 1, prod: 1, gold: 0 } },
   desert: { name: 'Desert', color: 0xdcc184, y: { food: 0, prod: 0, gold: 1 } },

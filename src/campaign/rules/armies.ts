@@ -2,6 +2,7 @@
 
 import { UNITS } from '../../data/units';
 import type { Army, City, GameState, Regiment } from '../types';
+import { atSea, SEA_MP } from './naval';
 import { withRng, cityAt, armyAt, armiesOf, civOf } from './state';
 
 export function newGeneralName(s: GameState, f: number): string {
@@ -23,7 +24,7 @@ export function spawn(s: GameState, owner: number, tile: number, kind: Army['kin
     resting: false,
   };
   if (kind === 'army') a.general.name = newGeneralName(s, owner);
-  a.mp = maxMp(a);
+  a.mp = maxMp(s, a);
   s.armies.push(a);
   return a;
 }
@@ -33,7 +34,8 @@ export const makeReg = (s: GameState, type: string, xp = 0, frac = 1): Regiment 
   men: Math.round(UNITS[type].men * frac),
   xp,
 });
-export const maxMp = (a: Army): number =>
+/** Movement per turn on foot. */
+export const marchMp = (a: Army): number =>
   a.kind === 'scout'
     ? 5
     : a.kind === 'settler'
@@ -41,6 +43,8 @@ export const maxMp = (a: Army): number =>
       : a.regs.length
         ? Math.min(...a.regs.map((r) => UNITS[r.type].mp))
         : 3;
+/** Movement per turn where the army stands now. */
+export const maxMp = (s: GameState, a: Army): number => (atSea(s, a) ? SEA_MP : marchMp(a));
 export const regPower = (r: Regiment): number =>
   UNITS[r.type].power * (r.men / UNITS[r.type].men) * (1 + r.xp * 0.05);
 export const armyPower = (a: Army): number =>
@@ -70,7 +74,7 @@ export function detach(s: GameState, a: Army, ids: number[]): Army | null {
   if (!out.length || out.length === a.regs.length) return null;
   a.regs = a.regs.filter((r) => !ids.includes(r.id));
   const b = spawn(s, a.owner, a.tile, 'army', out);
-  b.mp = Math.min(maxMp(b), a.mp);
+  b.mp = Math.min(maxMp(s, b), a.mp);
   return b;
 }
 export function rejoin(s: GameState, from: Army, into: Army): void {

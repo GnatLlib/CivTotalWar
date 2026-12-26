@@ -4,6 +4,7 @@ import { aiTurn, autoImprove, raiderTurn, type AiHooks } from './ai';
 import {
   advance,
   armiesOf,
+  atSea,
   atWar,
   canComplete,
   citiesOf,
@@ -117,10 +118,11 @@ export function economy(s: GameState, f: number): void {
 
 export function refit(s: GameState, f: number): void {
   for (const a of armiesOf(s, f)) {
-    const rested = a.mp >= maxMp(a);
+    const rested = a.mp >= maxMp(s, a);
     const own = f === s.raiders ? s.tiles[a.tile].camp : tileFaction(s, a.tile) === f;
     const city = cityAt(s, a.tile);
-    const heal = city ? 0.25 : own ? 0.12 : rested ? 0.05 : 0;
+    // Nobody recovers aboard ship.
+    const heal = atSea(s, a) ? 0 : city ? 0.25 : own ? 0.12 : rested ? 0.05 : 0;
     for (const r of a.regs) {
       const m = UNITS[r.type].men;
       if (r.men < m) r.men = Math.min(m, Math.ceil(r.men + m * heal));
@@ -130,7 +132,7 @@ export function refit(s: GameState, f: number): void {
       removeArmy(s, a);
       continue;
     }
-    a.mp = maxMp(a);
+    a.mp = maxMp(s, a);
   }
 }
 

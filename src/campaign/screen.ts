@@ -10,6 +10,7 @@ import {
   armiesOf,
   armyAt,
   armyById,
+  atSea,
   atWar,
   canResearch,
   citiesOf,
@@ -22,12 +23,12 @@ import {
   detach,
   findPath,
   gridOf,
-  maxMp,
+  isWater,
+  marchTurns,
   orderMove,
   reachable,
   rejoin,
   rel,
-  stepCost,
   tileFaction,
   tileYields,
   visibleTiles,
@@ -43,6 +44,7 @@ import { yieldRow } from './ui/format';
 import { gameMenu } from './ui/game-menu';
 import { renderAdvice, renderFeed, renderResearch, renderTop } from './ui/hud';
 import { drawMinimap } from './ui/minimap';
+import { noRoute, voyage } from './ui/sea';
 import { techTree } from './ui/tech-tree';
 import { tileDesc, tilePanel } from './ui/tile-panel';
 import { CampaignView } from './view';
@@ -168,7 +170,9 @@ export class CampaignScreen implements CampaignUi {
       cityAt(s, dest)?.owner ??
       (vis ? s.armies.find((x) => x.tile === dest)?.owner : undefined) ??
       (s.explored[dest] ? tileFaction(s, dest) : -1);
-    if (a.kind === 'army' && owner > 0 && owner !== s.raiders && !atWar(s, 0, owner)) {
+    // The sea is open to everyone, and nobody fights on it.
+    const sea = s.explored[dest] === 1 && isWater(s.tiles[dest]);
+    if (a.kind === 'army' && !sea && owner > 0 && owner !== s.raiders && !atWar(s, 0, owner)) {
       const civ = civOf(s, owner);
       if (
         !(await ask(
@@ -196,7 +200,7 @@ export class CampaignScreen implements CampaignUi {
       r = orderMove(s, a, dest, true);
     if (!r) {
       if (parent) rejoin(s, a, parent);
-      this.toast(a.mp <= 0 && !findPath(s, a, dest, true) ? 'No way there.' : 'That army cannot go there.');
+      this.toast(noRoute(s, a, dest, vis));
       this.refresh();
       return;
     }
@@ -254,7 +258,7 @@ export class CampaignScreen implements CampaignUi {
       return;
     }
     this.view.focus(e.tile, 10);
-    const choice = await preBattle(this, setup);
+    const choice = await preBattle(this, setup, atSea(s, armyById(s, e.attacker)!));
     if (choice === 'leave') return;
     let o: BattleOutcome;
     if (choice === 'fight') {
@@ -281,7 +285,14 @@ export class CampaignScreen implements CampaignUi {
     const a = this.idle()[0];
     if (a)
       return {
-        text: a.kind === 'settler' ? 'Move settlers' : a.kind === 'scout' ? 'Move scouts' : 'Move an army',
+        text:
+          a.kind === 'settler'
+            ? 'Move settlers'
+            : a.kind === 'scout'
+              ? 'Move scouts'
+              : atSea(s, a)
+                ? 'Move a fleet'
+                : 'Move an army',
         go: () => this.select({ kind: 'army', id: a.id }, true),
       };
     return null;
@@ -381,6 +392,8 @@ export class CampaignScreen implements CampaignUi {
     this.renderEnd();
     renderAdvice(this, this.advice);
     this.overlays();
+    // What the pointer rests on may mean something else now.
+    this.hover = -1;
     drawMinimap(this, this.map);
   }
   overlays(): void {
@@ -390,7 +403,7 @@ export class CampaignScreen implements CampaignUi {
     if (this.busy) return;
     if (a && a.owner === 0) {
       const r = reachable(this.s, a);
-      this.view.showReach(r.move, r.attack);
+      this.view.showReach(r.move, r.attack, atSea(this.s, a));
       if (a.path.length) this.view.showPath(a.tile, a.path, false);
     } else if (c && c.owner === 0) this.view.showWorked(cityTiles(this.s, c), cityReport(this.s, c).worked);
   }
@@ -554,27 +567,19 @@ export class CampaignScreen implements CampaignUi {
         p && ((armyAt(s, t)?.owner ?? 0) > 0 || (cityAt(s, t)?.owner ?? 0) > 0) && this.view.visible[t] === 1;
       this.view.showPath(a.tile, p ?? [], !!foe);
       if (p) {
-        let mp = a.mp,
-          turns = 0;
-        for (const k of p) {
-          if (mp <= 0) {
-            turns++;
-            mp = maxMp(a);
-          }
-          mp -= s.explored[k] ? stepCost(s, k, 0) : 1;
-        }
+        const turns = marchTurns(s, a, p),
+          by = voyage(s, a, p),
+          from = p.length > 1 ? p[p.length - 2] : a.tile;
         this.tileInfo.append(
           h(
             'p',
             {},
             foe
-              ? 'Right-click to attack'
-              : turns
-                ? `${turns + 1} turns to march there`
-                : 'In reach this turn',
+              ? `Right-click to attack${s.explored[from] && isWater(s.tiles[from]) ? ' from the sea, at a disadvantage' : ''}`
+              : `${turns > 1 ? `${turns} turns to get there` : 'In reach this turn'}${by ? ` · ${by}` : ''}`,
           ),
         );
-      }
+      } else this.tileInfo.append(h('p', {}, noRoute(s, a, t, this.view.visible[t] === 1)));
     }
   }
 

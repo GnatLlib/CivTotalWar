@@ -9,7 +9,11 @@ import { modal } from '../../ui/modal';
 import { odds } from '../encounter';
 import type { CampaignUi } from './context';
 
-export function preBattle(ui: CampaignUi, setup: BattleSetup): Promise<'fight' | 'auto' | 'leave'> {
+export function preBattle(
+  ui: CampaignUi,
+  setup: BattleSetup,
+  landing: boolean,
+): Promise<'fight' | 'auto' | 'leave'> {
   const [a, d] = odds(setup),
     me = setup.player as 0 | 1,
     share = (me === 0 ? a : d) / (a + d);
@@ -54,6 +58,9 @@ export function preBattle(ui: CampaignUi, setup: BattleSetup): Promise<'fight' |
     );
   };
   const notes = [
+    landing
+      ? `${me === 0 ? 'Your' : 'Enemy'} troops wade ashore: no weight in the charge, fewer arrows, lower morale.`
+      : '',
     setup.city?.walls ? 'Walls: break the gates, or bring catapults.' : '',
     setup.hills && !setup.city ? 'The defender holds the high ground.' : '',
     setup.forest && !setup.city ? 'Woods slow cavalry and hide men from arrows.' : '',

@@ -10,12 +10,14 @@ import {
   improve,
   IMPROVE_COST,
   improvementFor,
+  isWater,
   stepCost,
   tileFaction,
   tileYields,
 } from '../rules';
 import type { CampaignUi } from './context';
 import { panelHead, yieldRow } from './format';
+import { sailNote } from './sea';
 
 export function tileDesc(ui: CampaignUi, t: number): { name: string; notes: string[] } {
   const s = ui.s,
@@ -45,9 +47,17 @@ export function tilePanel(ui: CampaignUi, t: number): void {
   const own = tileFaction(s, t) === 0,
     imp = improvementFor(x);
   ui.side.replaceChildren(
-    panelHead(ui, d.name, d.notes.join(' · ') || 'Unclaimed land'),
+    panelHead(ui, d.name, d.notes.join(' · ') || (isWater(x) ? 'Open water' : 'Unclaimed land')),
     yieldRow(tileYields(s, t)),
-    h('p.hint', {}, cost === Infinity ? 'Armies cannot cross ui.' : `Costs ${cost} movement to enter.`),
+    h(
+      'p.hint',
+      {},
+      isWater(x)
+        ? sailNote(s, t)
+        : cost === Infinity
+          ? 'Armies cannot cross mountains.'
+          : `Costs ${cost} movement to enter.`,
+    ),
     own && imp && !x.imp
       ? h(
           'div.actions',

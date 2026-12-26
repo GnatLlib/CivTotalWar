@@ -5,10 +5,23 @@ import { TERRAIN, type ImprovementId, type ResourceId } from '../data/terrain';
 import { FigureBatch } from '../gfx/figures';
 import { detailTexture, disposeScene, GeoBuilder, rayGround } from '../gfx/geo';
 import { CameraRig } from '../gfx/rig';
+import { ShipBatch, type ShipKind } from '../gfx/ships';
 import { h, hex, onColor } from '../ui/dom';
 import { icon } from '../ui/icons';
-import { atWar, cityReport, civOf, gridOf, itemName, militia, tileFaction, visibleTiles } from './rules';
+import {
+  atSea,
+  atWar,
+  cityReport,
+  civOf,
+  gridOf,
+  isWater,
+  itemName,
+  militia,
+  tileFaction,
+  visibleTiles,
+} from './rules';
 import type { Army, City, GameState } from './types';
+import { shipIcon } from './ui/sea';
 
 const STEP = 0.15;
 const FIG = 0.19;
@@ -63,6 +76,7 @@ export class CampaignView {
   visible: Uint8Array;
   private readonly movers = new Map<number, Mover>();
   private readonly batches = new Map<string, FigureBatch>();
+  private readonly ships = new Map<ShipKind, ShipBatch>();
   private readonly cityObjs = new Map<number, { key: string; obj: THREE.Object3D }>();
   private readonly labels = h('div.map-labels');
   private readonly cityLabels = new Map<number, { el: HTMLElement; key: string }>();
@@ -854,10 +868,40 @@ export class CampaignView {
     }
     return b;
   }
+  /** Draw a force at sea: one ship for civilians, up to three for an army. */
+  private drawShips(a: Army, m: Mover, used: Map<ShipKind, number>): void {
+    const kind = a.kind === 'army' ? 'war' : a.kind === 'settler' ? 'cargo' : 'boat';
+    let b = this.ships.get(kind);
+    if (!b) {
+      b = new ShipBatch(kind, 160);
+      this.ships.set(kind, b);
+      this.scene.add(b.group);
+    }
+    const spots =
+      a.kind !== 'army'
+        ? [[0.42, 0.42]]
+        : [
+            [0, 0.12],
+            [-0.36, -0.2],
+            [0.36, -0.26],
+          ].slice(0, Math.ceil(a.regs.length / 4) || 1);
+    const cos = Math.cos(m.yaw),
+      sin = Math.sin(m.yaw),
+      color = civOf(this.s, a.owner).color;
+    for (const [lx, lz] of spots) {
+      const i = used.get(kind) ?? 0;
+      if (i >= b.capacity) return;
+      used.set(kind, i + 1);
+      const x = a.kind === 'army' ? lx * cos + lz * sin : lx,
+        z = a.kind === 'army' ? lz * cos - lx * sin : lz;
+      b.set(i, m.x + x, m.z + z, m.yaw, this.time, color);
+    }
+  }
   private drawArmies(dt: number): void {
     const s = this.s,
       g = gridOf(s),
       used = new Map<string, number>(),
+      afloat = new Map<ShipKind, number>(),
       alive = new Set<number>();
     const list = [...s.armies];
     for (const m of this.movers.values()) if (m.ghost && m.route.length) list.push(m.ghost);
@@ -907,6 +951,10 @@ export class CampaignView {
       const seen = here >= 0 && this.visible[here] === 1;
       const inCity = garrison.has(a.tile) && !m.route.length;
       if (!seen || inCity) continue;
+      if (isWater(s.tiles[here])) {
+        this.drawShips(a, m, afloat);
+        continue;
+      }
       const figs: [string, number, number][] = [];
       if (a.kind === 'army') {
         const byType = [...new Set(a.regs.map((r) => r.type))].slice(0, 4);
@@ -939,6 +987,7 @@ export class CampaignView {
       b.mesh.count = used.get(t) ?? 0;
       b.commit();
     }
+    for (const [k, b] of this.ships) b.commit(afloat.get(k) ?? 0);
     for (const id of this.movers.keys())
       if (!alive.has(id)) {
         this.movers.get(id)!.done?.();
@@ -991,15 +1040,19 @@ export class CampaignView {
     m.frustumCulled = false;
     return m;
   }
-  showReach(move: Iterable<number>, attack: Iterable<number>): void {
+  /** `afloat` says whether the army is on ships: tiles across the shore end its move and are tinted apart. */
+  showReach(move: Iterable<number>, attack: Iterable<number>, afloat = false): void {
     disposeScene(this.reach);
     this.reach.clear();
+    const known = [...move].filter((t) => this.s.explored[t]),
+      across = (t: number): boolean => isWater(this.s.tiles[t]) !== afloat;
     this.reach.add(
       this.hexFill(
-        [...move].filter((t) => this.s.explored[t]),
+        known.filter((t) => !across(t)),
         0xd8fff4,
         0.2,
       ),
+      this.hexFill(known.filter(across), 0xffd77a, 0.26),
       this.hexFill(
         [...attack].filter((t) => this.visible[t]),
         0xff5a43,
@@ -1024,23 +1077,25 @@ export class CampaignView {
     this.trail.clear();
     if (!path.length) return;
     const g = gridOf(this.s),
-      pts: [number, number][] = [];
+      pts: [number, number][] = [],
+      col: THREE.Color[] = [],
+      land = new THREE.Color(hostile ? 0xff5a43 : 0xffe9a8),
+      sea = new THREE.Color(hostile ? 0xff5a43 : 0x9fe4ff);
     let prev = from;
     for (const t of path) {
-      for (let k = 1; k <= 4; k++)
+      for (let k = 1; k <= 4; k++) {
         pts.push([
           g.cx[prev] + ((g.cx[t] - g.cx[prev]) * k) / 4,
           g.cz[prev] + ((g.cz[t] - g.cz[prev]) * k) / 4,
         ]);
+        const on = k < 2 ? prev : t;
+        col.push(this.s.explored[on] && isWater(this.s.tiles[on]) ? sea : land);
+      }
       prev = t;
     }
     const m = new THREE.InstancedMesh(
         new THREE.CircleGeometry(0.07, 10).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({
-          color: hostile ? 0xff5a43 : 0xffe9a8,
-          depthTest: false,
-          transparent: true,
-        }),
+        new THREE.MeshBasicMaterial({ depthTest: false, transparent: true }),
         pts.length,
       ),
       o = new THREE.Object3D();
@@ -1049,6 +1104,7 @@ export class CampaignView {
       o.scale.setScalar(i === pts.length - 1 ? 2.6 : i % 4 === 3 ? 1.6 : 0.85);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, col[i]);
     });
     m.renderOrder = 4;
     m.frustumCulled = false;
@@ -1176,6 +1232,7 @@ export class CampaignView {
         idle,
         this.selected === a.id,
         a.resting,
+        atSea(s, a),
         atWar(s, 0, a.owner),
       ].join('|');
       let l = this.armyLabels.get(a.id);
@@ -1193,10 +1250,10 @@ export class CampaignView {
         l.key = key;
         l.el.style.cssText = `--c:${hex(col)};--t:${onColor(col)}`;
         l.el.className = `army-label${this.selected === a.id ? ' on' : ''}${idle ? ' idle' : ''}${a.resting ? ' rest' : ''}`;
-        l.el.setAttribute('aria-label', `${civOf(s, a.owner).adj} ${a.kind}`);
+        l.el.setAttribute('aria-label', `${civOf(s, a.owner).adj} ${a.kind}${atSea(s, a) ? ' at sea' : ''}`);
         l.el.innerHTML =
           a.kind === 'army'
-            ? `${icon(a.resting ? 'shield' : 'infantry')}<b class="num">${a.regs.length}</b>`
+            ? `${atSea(s, a) ? shipIcon : icon(a.resting ? 'shield' : 'infantry')}<b class="num">${a.regs.length}</b>`
             : icon(a.kind);
       }
       {
