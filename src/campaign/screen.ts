@@ -442,8 +442,7 @@ export class CampaignScreen implements CampaignUi {
 
   toast(t: string): void {
     const e = h('div.toast', { role: 'status' }, t);
-    // Before the dialogs: an open one tells by its place in the page that it is on top.
-    document.getElementById('ui')!.prepend(e);
+    document.getElementById('ui')!.append(e);
     setTimeout(() => e.remove(), 3600);
   }
 
@@ -458,9 +457,6 @@ export class CampaignScreen implements CampaignUi {
       t.addEventListener(k, f as EventListener);
       this.off.push(() => t.removeEventListener(k, f as EventListener));
     };
-    // An open tooltip would keep a dialog from hearing Escape and Tab. This listener comes before the dialogs'.
-    window.addEventListener('keydown', clearTips, true);
-    this.off.push(() => window.removeEventListener('keydown', clearTips, true));
     let down: { x: number; y: number; b: number } | null = null;
     on(this.canvas, 'contextmenu', (e) => e.preventDefault());
     on(this.canvas, 'pointerdown', (e) => {

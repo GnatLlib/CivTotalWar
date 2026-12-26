@@ -8,8 +8,9 @@ export interface ModalAction {
   danger?: boolean;
   run?: () => void;
 }
-let depth = 0;
-export const modalOpen = (): boolean => depth > 0;
+/** The open dialogs, the one on top last. Only that one hears the keyboard. */
+const stack: HTMLElement[] = [];
+export const modalOpen = (): boolean => stack.length > 0;
 
 /** Modal dialog. Returns a close function. Set `closable` to allow Escape and the corner button. */
 export function modal(o: {
@@ -21,13 +22,12 @@ export function modal(o: {
   onClose?: () => void;
 }): () => void {
   clearTips();
-  depth++;
   let open = true;
   const prev = document.activeElement as HTMLElement | null;
   const close = (): void => {
     if (!open) return;
     open = false;
-    depth--;
+    stack.splice(stack.indexOf(wrap), 1);
     window.removeEventListener('keydown', key, true);
     clearTips();
     wrap.remove();
@@ -74,7 +74,7 @@ export function modal(o: {
     box,
   );
   const key = (e: KeyboardEvent): void => {
-    if (wrap !== document.querySelector('#ui > .modal-wrap:last-of-type')) return;
+    if (wrap !== stack.at(-1)) return;
     if (e.key === 'Escape' && o.closable) {
       e.preventDefault();
       close();
@@ -90,6 +90,7 @@ export function modal(o: {
   };
   window.addEventListener('keydown', key, true);
   document.getElementById('ui')!.append(wrap);
+  stack.push(wrap);
   (box.querySelector<HTMLElement>('footer .primary') ?? box.querySelector<HTMLElement>('button'))?.focus();
   return close;
 }
