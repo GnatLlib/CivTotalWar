@@ -1877,11 +1877,12 @@ export const EGYPT = book({
   ],
   armies: {
     early: [
-      ['bowmen-of-amun', 2],
       ['host-of-ptah', 2],
       ['nile-levy', 2],
       ['archer-chariots', 2],
+      ['bowmen-of-amun', 1],
       ['nubian-hunters', 1],
+      ['village-spears', 1],
     ],
     classical: [
       ['bowmen-of-amun', 2],
@@ -1894,15 +1895,14 @@ export const EGYPT = book({
       ['palm-catapults', 1],
     ],
     late: [
-      ['bowmen-of-neith', 3],
       ['kleruch-pikes', 3],
-      ['nakhtu-aa', 2],
-      ['pharaohs-braves', 1],
+      ['nakhtu-aa', 3],
+      ['bowmen-of-neith', 2],
+      ['pharaohs-braves', 2],
       ['sherden-guard', 1],
       ['priests-of-ra', 1],
       ['golden-chariots', 1],
       ['falcon-chariots', 1],
-      ['kushite-marksmen', 1],
       ['breath-of-set', 1],
       ['pharos-ballistas', 1],
     ],

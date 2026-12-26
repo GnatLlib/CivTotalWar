@@ -1802,7 +1802,6 @@ export const ROME = book({
       ['rorarii', 2],
       ['velites', 2],
       ['equites', 1],
-      ['accensi', 1],
     ],
     classical: [
       ['principes', 2],
@@ -1810,7 +1809,7 @@ export const ROME = book({
       ['triarii', 1],
       ['velites', 2],
       ['equites', 2],
-      ['cretans', 1],
+      ['rorarii', 1],
       ['scorpions', 1],
     ],
     late: [
