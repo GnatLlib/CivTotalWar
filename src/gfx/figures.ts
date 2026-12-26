@@ -2,10 +2,21 @@ import * as THREE from 'three';
 import { GeoBuilder } from './geo';
 
 // Animated parts: 1/2 legs, 3 weapon arm, 4 shield arm, 5-8 horse legs, 9 rider.
-const SKIN = 0xc99a74, IRON = 0x9aa0a6, BRONZE = 0xb08a4a, WOOD = 0x7a5632, LEATHER = 0x6b4a2f, CLOTH = 0xa8977a, DARK = 0x3a332c, TEAM = 0xffffff;
+const SKIN = 0xc99a74,
+  IRON = 0x9aa0a6,
+  BRONZE = 0xb08a4a,
+  WOOD = 0x7a5632,
+  LEATHER = 0x6b4a2f,
+  CLOTH = 0xa8977a,
+  DARK = 0x3a332c,
+  TEAM = 0xffffff;
 
 export type Style = 0 | 1 | 2 | 3;
-interface Model { geo: THREE.BufferGeometry; style: Style; mounted: boolean }
+interface Model {
+  geo: THREE.BufferGeometry;
+  style: Style;
+  mounted: boolean;
+}
 
 interface Kit {
   helmet: 'none' | 'cap' | 'bronze' | 'iron' | 'kettle' | 'crest';
@@ -34,11 +45,16 @@ function torso(b: GeoBuilder, k: Kit, y: number, part: number): void {
   if (k.helmet === 'none') b.box(0.27, 0.1, 0.27, DARK, { ...o, p: [0, hy, -0.01] });
   if (k.cape) b.box(0.5, 0.95, 0.05, TEAM, { ...o, p: [0, y + 0.12, -0.2], r: [0.14, 0, 0], team: 1 });
 
-  const sy = y + 0.5, wp: [number, number, number] = [-0.28, sy, 0], sp: [number, number, number] = [0.28, sy, 0];
-  const w = { part: 3, pivot: wp }, s = { part: 4, pivot: sp };
+  const sy = y + 0.5,
+    wp: [number, number, number] = [-0.28, sy, 0],
+    sp: [number, number, number] = [0.28, sy, 0];
+  const w = { part: 3, pivot: wp },
+    s = { part: 4, pivot: sp };
   b.box(0.12, 0.12, 0.5, k.body === SKIN ? SKIN : k.body, { ...w, p: [-0.28, sy, 0.2] });
-  const hx = -0.28, hz = 0.46;
-  if (k.weapon === 'sword') b.box(0.05, 0.72, 0.09, 0xc9ced2, { ...w, p: [hx, sy + 0.38, hz + 0.08], r: [0.35, 0, 0] });
+  const hx = -0.28,
+    hz = 0.46;
+  if (k.weapon === 'sword')
+    b.box(0.05, 0.72, 0.09, 0xc9ced2, { ...w, p: [hx, sy + 0.38, hz + 0.08], r: [0.35, 0, 0] });
   if (k.weapon === 'axe') {
     b.box(0.05, 0.78, 0.05, WOOD, { ...w, p: [hx, sy + 0.3, hz + 0.06], r: [0.3, 0, 0] });
     b.box(0.05, 0.2, 0.26, IRON, { ...w, p: [hx, sy + 0.6, hz + 0.24], r: [0.3, 0, 0] });
@@ -83,8 +99,13 @@ function footman(k: Kit): GeoBuilder {
 }
 function rider(k: Kit, coat: number, barding: boolean): GeoBuilder {
   const b = new GeoBuilder();
-  const leg = (x: number, z: number, part: number): void => { b.box(0.16, 0.95, 0.18, barding ? 0x59524b : coat, { part, pivot: [x, 0.95, z], p: [x, 0.47, z] }); };
-  leg(0.2, 0.62, 5); leg(-0.2, 0.62, 6); leg(0.2, -0.62, 7); leg(-0.2, -0.62, 8);
+  const leg = (x: number, z: number, part: number): void => {
+    b.box(0.16, 0.95, 0.18, barding ? 0x59524b : coat, { part, pivot: [x, 0.95, z], p: [x, 0.47, z] });
+  };
+  leg(0.2, 0.62, 5);
+  leg(-0.2, 0.62, 6);
+  leg(0.2, -0.62, 7);
+  leg(-0.2, -0.62, 8);
   b.box(0.56, 0.62, 1.7, barding ? 0x7f858a : coat, { p: [0, 1.2, 0] });
   if (barding) b.box(0.62, 0.5, 1.5, TEAM, { p: [0, 1.02, -0.02], team: 1 });
   else b.box(0.6, 0.12, 0.7, TEAM, { p: [0, 1.5, -0.05], team: 1 });
@@ -103,7 +124,8 @@ function catapult(): GeoBuilder {
     b.box(0.22, 0.26, 3.4, WOOD, { p: [x, 0.65, 0] });
     b.box(0.2, 1.7, 0.24, WOOD, { p: [x, 1.45, 0.5] });
     b.box(0.16, 1.7, 0.18, 0x664525, { p: [x, 1.4, 0.05], r: [0.55, 0, 0] });
-    for (const z of [-1.2, 1.2]) b.cyl(0.55, 0.55, 0.16, 10, 0x5b3f24, { p: [x * 1.25, 0.55, z], r: [0, 0, Math.PI / 2] });
+    for (const z of [-1.2, 1.2])
+      b.cyl(0.55, 0.55, 0.16, 10, 0x5b3f24, { p: [x * 1.25, 0.55, z], r: [0, 0, Math.PI / 2] });
   }
   b.box(1.9, 0.24, 0.24, WOOD, { p: [0, 2.25, 0.5] });
   b.box(1.8, 0.2, 0.2, WOOD, { p: [0, 0.7, -1.5] });
@@ -111,7 +133,10 @@ function catapult(): GeoBuilder {
   const pv = { part: 3, pivot: [0, 0.95, 0.4] as [number, number, number] };
   b.box(0.2, 0.2, 2.5, 0x8a6238, { ...pv, p: [0, 0.98, -0.75] });
   b.cyl(0.38, 0.22, 0.26, 7, 0x4d3620, { ...pv, p: [0, 1.12, -1.95] });
-  for (const [x, z] of [[-1.7, -1], [1.7, -0.4]]) {
+  for (const [x, z] of [
+    [-1.7, -1],
+    [1.7, -0.4],
+  ]) {
     b.box(0.36, 0.78, 0.22, DARK, { p: [x, 0.39, z] });
     b.box(0.44, 0.58, 0.26, TEAM, { p: [x, 1.07, z], team: 1 });
     b.box(0.24, 0.26, 0.24, SKIN, { p: [x, 1.52, z] });
@@ -122,29 +147,92 @@ function cart(): GeoBuilder {
   const b = new GeoBuilder();
   b.box(1.1, 0.4, 2, WOOD, { p: [0, 0.8, -1.1] });
   b.cyl(0.62, 0.62, 1.7, 9, 0xe4d9bd, { p: [0, 1.2, -1.1], r: [Math.PI / 2, 0, 0] });
-  for (const x of [-0.66, 0.66]) b.cyl(0.5, 0.5, 0.12, 10, 0x5b3f24, { p: [x, 0.5, -1.1], r: [0, 0, Math.PI / 2] });
+  for (const x of [-0.66, 0.66])
+    b.cyl(0.5, 0.5, 0.12, 10, 0x5b3f24, { p: [x, 0.5, -1.1], r: [0, 0, Math.PI / 2] });
   b.box(0.5, 0.6, 1.3, 0x8d7f6d, { p: [0, 0.95, 1] });
   b.box(0.3, 0.34, 0.5, 0x8d7f6d, { p: [0, 1.25, 1.8] });
-  for (const [x, z, part] of [[0.18, 1.45, 5], [-0.18, 1.45, 6], [0.18, 0.55, 7], [-0.18, 0.55, 8]]) b.box(0.14, 0.7, 0.16, 0x77695a, { part, pivot: [x, 0.7, z], p: [x, 0.35, z] });
+  for (const [x, z, part] of [
+    [0.18, 1.45, 5],
+    [-0.18, 1.45, 6],
+    [0.18, 0.55, 7],
+    [-0.18, 0.55, 8],
+  ])
+    b.box(0.14, 0.7, 0.16, 0x77695a, { part, pivot: [x, 0.7, z], p: [x, 0.35, z] });
   b.box(0.5, 0.3, 0.06, TEAM, { p: [0, 1.95, -0.2], team: 1 });
   return b;
 }
 
-const make = (b: GeoBuilder, style: Style, mounted = false): Model => ({ geo: b.build(true), style, mounted });
+const make = (b: GeoBuilder, style: Style, mounted = false): Model => ({
+  geo: b.build(true),
+  style,
+  mounted,
+});
 const FACTORY: Record<string, () => Model> = {
-  militia: () => make(footman({ helmet: 'cap', body: CLOTH, shield: 'round', weapon: 'spear', legs: 0x6d6250 }), 1),
-  warband: () => make(footman({ helmet: 'none', body: 0x8a6d4c, shield: 'small', weapon: 'axe', legs: 0x5e5140 }), 0),
-  spearmen: () => make(footman({ helmet: 'bronze', body: 0xd8cdb2, shield: 'big', weapon: 'spear', legs: SKIN }), 1),
-  swordsmen: () => make(footman({ helmet: 'iron', body: 0x858b90, shield: 'big', weapon: 'sword', legs: 0x6b5a45 }), 0),
-  pikemen: () => make(footman({ helmet: 'bronze', body: BRONZE, shield: 'small', weapon: 'pike', legs: SKIN }), 1),
-  heavy: () => make(footman({ helmet: 'crest', body: 0xa9afb4, shield: 'tower', weapon: 'sword', legs: 0x7c8186 }), 0),
-  archers: () => make(footman({ helmet: 'cap', body: TEAM, bodyTeam: 0.75, shield: 'none', weapon: 'bow', legs: 0x6d6250 }), 2),
-  crossbows: () => make(footman({ helmet: 'kettle', body: TEAM, bodyTeam: 0.75, shield: 'none', weapon: 'crossbow', legs: 0x4e463b }), 2),
-  horsemen: () => make(rider({ helmet: 'cap', body: CLOTH, shield: 'small', weapon: 'spear', legs: 0x6d6250 }, 0x6a4529, false), 1, true),
-  cataphracts: () => make(rider({ helmet: 'crest', body: 0xa9afb4, shield: 'none', weapon: 'lance', legs: 0x7c8186 }, 0x3b2c22, true), 1, true),
-  general: () => make(rider({ helmet: 'crest', body: BRONZE, shield: 'small', weapon: 'sword', legs: 0x7a5632, cape: true }, 0xd9d2c4, false), 0, true),
+  militia: () =>
+    make(footman({ helmet: 'cap', body: CLOTH, shield: 'round', weapon: 'spear', legs: 0x6d6250 }), 1),
+  warband: () =>
+    make(footman({ helmet: 'none', body: 0x8a6d4c, shield: 'small', weapon: 'axe', legs: 0x5e5140 }), 0),
+  spearmen: () =>
+    make(footman({ helmet: 'bronze', body: 0xd8cdb2, shield: 'big', weapon: 'spear', legs: SKIN }), 1),
+  swordsmen: () =>
+    make(footman({ helmet: 'iron', body: 0x858b90, shield: 'big', weapon: 'sword', legs: 0x6b5a45 }), 0),
+  pikemen: () =>
+    make(footman({ helmet: 'bronze', body: BRONZE, shield: 'small', weapon: 'pike', legs: SKIN }), 1),
+  heavy: () =>
+    make(footman({ helmet: 'crest', body: 0xa9afb4, shield: 'tower', weapon: 'sword', legs: 0x7c8186 }), 0),
+  archers: () =>
+    make(
+      footman({ helmet: 'cap', body: TEAM, bodyTeam: 0.75, shield: 'none', weapon: 'bow', legs: 0x6d6250 }),
+      2,
+    ),
+  crossbows: () =>
+    make(
+      footman({
+        helmet: 'kettle',
+        body: TEAM,
+        bodyTeam: 0.75,
+        shield: 'none',
+        weapon: 'crossbow',
+        legs: 0x4e463b,
+      }),
+      2,
+    ),
+  horsemen: () =>
+    make(
+      rider(
+        { helmet: 'cap', body: CLOTH, shield: 'small', weapon: 'spear', legs: 0x6d6250 },
+        0x6a4529,
+        false,
+      ),
+      1,
+      true,
+    ),
+  cataphracts: () =>
+    make(
+      rider(
+        { helmet: 'crest', body: 0xa9afb4, shield: 'none', weapon: 'lance', legs: 0x7c8186 },
+        0x3b2c22,
+        true,
+      ),
+      1,
+      true,
+    ),
+  general: () =>
+    make(
+      rider(
+        { helmet: 'crest', body: BRONZE, shield: 'small', weapon: 'sword', legs: 0x7a5632, cape: true },
+        0xd9d2c4,
+        false,
+      ),
+      0,
+      true,
+    ),
   catapults: () => make(catapult(), 3),
-  scout: () => make(footman({ helmet: 'cap', body: 0x6c7a4c, shield: 'none', weapon: 'staff', legs: 0x5e5140, cape: true }), 1),
+  scout: () =>
+    make(
+      footman({ helmet: 'cap', body: 0x6c7a4c, shield: 'none', weapon: 'staff', legs: 0x5e5140, cape: true }),
+      1,
+    ),
   settler: () => make(cart(), 3, true),
 };
 const models = new Map<string, Model>();
@@ -207,14 +295,23 @@ vec3 figPose(vec3 p, float w) {
 }`;
 
 function patch(mat: THREE.Material, m: Model, color: boolean): void {
-  mat.defines = { ...(mat.defines ?? {}), STYLE: m.style, BOB: m.mounted ? '0.13' : '0.05', ...(m.mounted ? { MOUNTED: '' } : {}) };
+  mat.defines = {
+    ...(mat.defines ?? {}),
+    STYLE: m.style,
+    BOB: m.mounted ? '0.13' : '0.05',
+    ...(m.mounted ? { MOUNTED: '' } : {}),
+  };
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', HEAD)
       .replace('#include <begin_vertex>', 'vec3 transformed = figPose(position, 1.0);');
-    if (color) sh.vertexShader = sh.vertexShader
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = figPose(normal, 0.0);')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = mix(vColor.rgb, aTint, aTeam) * (0.9 + 0.2 * abs(aExtra.y)) * (1.0 - 0.35 * aAnim.w);');
+    if (color)
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = figPose(normal, 0.0);')
+        .replace(
+          '#include <color_vertex>',
+          '#include <color_vertex>\nvColor.rgb = mix(vColor.rgb, aTint, aTeam) * (0.9 + 0.2 * abs(aExtra.y)) * (1.0 - 0.35 * aAnim.w);',
+        );
   };
   mat.customProgramCacheKey = () => `fig${m.style}${m.mounted}${color}`;
 }
@@ -228,10 +325,18 @@ export class FigureBatch {
   private readonly extra: THREE.InstancedBufferAttribute;
   private readonly tints: THREE.InstancedBufferAttribute;
 
-  constructor(id: string, readonly capacity: number) {
-    const m = model(id), geo = new THREE.BufferGeometry();
-    for (const [k, a] of Object.entries(m.geo.attributes)) geo.setAttribute(k, (a as THREE.BufferAttribute).clone());
-    const inst = (n: number, usage: THREE.Usage): THREE.InstancedBufferAttribute => new THREE.InstancedBufferAttribute(new Float32Array(capacity * n), n).setUsage(usage) as THREE.InstancedBufferAttribute;
+  constructor(
+    id: string,
+    readonly capacity: number,
+  ) {
+    const m = model(id),
+      geo = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(m.geo.attributes))
+      geo.setAttribute(k, (a as THREE.BufferAttribute).clone());
+    const inst = (n: number, usage: THREE.Usage): THREE.InstancedBufferAttribute =>
+      new THREE.InstancedBufferAttribute(new Float32Array(capacity * n), n).setUsage(
+        usage,
+      ) as THREE.InstancedBufferAttribute;
     this.anim = inst(4, THREE.DynamicDrawUsage);
     this.extra = inst(2, THREE.DynamicDrawUsage);
     this.tints = inst(3, THREE.StaticDrawUsage);
@@ -251,17 +356,45 @@ export class FigureBatch {
     const e = this.mesh.instanceMatrix.array as Float32Array;
     for (let i = 0; i < capacity; i++) e[i * 16 + 15] = 1;
   }
-  set(i: number, x: number, y: number, z: number, yaw: number, scale: number, phase: number, move: number, atk: number, dead: number, ready: number, rand: number): void {
-    const e = this.mesh.instanceMatrix.array as Float32Array, o = i * 16, c = Math.cos(yaw) * scale, s = Math.sin(yaw) * scale;
-    e[o] = c; e[o + 2] = -s; e[o + 5] = scale; e[o + 8] = s; e[o + 10] = c;
-    e[o + 12] = x; e[o + 13] = y; e[o + 14] = z;
-    const a = this.anim.array as Float32Array, k = i * 4;
-    a[k] = phase; a[k + 1] = move; a[k + 2] = atk; a[k + 3] = dead;
+  set(
+    i: number,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    scale: number,
+    phase: number,
+    move: number,
+    atk: number,
+    dead: number,
+    ready: number,
+    rand: number,
+  ): void {
+    const e = this.mesh.instanceMatrix.array as Float32Array,
+      o = i * 16,
+      c = Math.cos(yaw) * scale,
+      s = Math.sin(yaw) * scale;
+    e[o] = c;
+    e[o + 2] = -s;
+    e[o + 5] = scale;
+    e[o + 8] = s;
+    e[o + 10] = c;
+    e[o + 12] = x;
+    e[o + 13] = y;
+    e[o + 14] = z;
+    const a = this.anim.array as Float32Array,
+      k = i * 4;
+    a[k] = phase;
+    a[k + 1] = move;
+    a[k + 2] = atk;
+    a[k + 3] = dead;
     const q = this.extra.array as Float32Array;
-    q[i * 2] = ready; q[i * 2 + 1] = rand;
+    q[i * 2] = ready;
+    q[i * 2 + 1] = rand;
   }
   hide(i: number): void {
-    const e = this.mesh.instanceMatrix.array as Float32Array, o = i * 16;
+    const e = this.mesh.instanceMatrix.array as Float32Array,
+      o = i * 16;
     e[o] = e[o + 2] = e[o + 5] = e[o + 8] = e[o + 10] = 0;
   }
   tint(i: number, hex: number): void {

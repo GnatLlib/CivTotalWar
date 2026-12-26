@@ -1,0 +1,85 @@
+:root {
+  --ink: #14202a;
+  --ink-2: #1d2d39;
+  --ink-3: #2b404f;
+  --line: #45606f;
+  --bone: #eee7d6;
+  --dim: #a9b6b8;
+  --brass: #dba93f;
+  --patina: #6cc3ae;
+  --red: #e0604a;
+  --food: #a9cf62;
+  --prod: #e39a5a;
+  --gold: #efc34e;
+  --sci: #72c0e8;
+  --culture: #c9a0e0;
+  --display: 'Marcellus', 'Palatino Linotype', serif;
+  --body: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--bone);
+  font: 500 16px/1.35 var(--body);
+  user-select: none;
+}
+#gl {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+#ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#ui button,
+#ui input,
+#ui label,
+.panel,
+.modal-wrap,
+.topbar {
+  pointer-events: auto;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 400;
+  margin: 0;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+p {
+  margin: 0;
+}
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ic {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.18em;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

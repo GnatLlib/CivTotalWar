@@ -1,0 +1,148 @@
+/* Main menu, new game, quick battle and how to play. */
+.menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 34px;
+  padding: 0 clamp(24px, 7vw, 110px);
+  background: linear-gradient(90deg, #0d171fe8 0%, #0d171fa8 32%, transparent 62%);
+}
+.menu .title h1 {
+  font-size: clamp(56px, 8vw, 104px);
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+}
+.menu .title p {
+  font-size: 20px;
+  margin-top: 12px;
+}
+.menu nav {
+  display: grid;
+  gap: 10px;
+  width: 280px;
+}
+.menu nav button {
+  justify-content: space-between;
+  padding: 13px 18px;
+  font-size: 18px;
+}
+.menu nav small {
+  font-weight: 500;
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.modal.newgame {
+  width: min(820px, 100%);
+}
+.modal.help {
+  width: min(1060px, 100%);
+}
+.help .cols {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 0.7fr;
+  gap: 28px;
+}
+.help section {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.help h3 {
+  font-size: 20px;
+  color: var(--brass);
+}
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 12px;
+  margin: 0;
+  align-items: baseline;
+  font-size: 15px;
+}
+.keys dd {
+  margin: 0;
+}
+.keys kbd {
+  white-space: nowrap;
+  opacity: 1;
+  border-color: var(--line);
+  font-size: 13px;
+  padding: 3px 6px;
+}
+.civs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.civ {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 12px;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--ink-2);
+  align-content: start;
+}
+.civ:hover {
+  background: var(--ink-3);
+}
+.civ.on {
+  outline: 2px solid var(--brass);
+  outline-offset: -1px;
+  background: var(--ink-3);
+}
+.civ b {
+  font: 400 20px var(--display);
+}
+.civ small {
+  grid-column: 2;
+  color: var(--dim);
+}
+.civ span {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.crest {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: var(--c);
+  color: var(--t);
+  border-radius: 50%;
+  grid-row: span 2;
+  font-size: 19px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px 22px;
+}
+.field {
+  display: grid;
+  gap: 5px;
+}
+.field .lbl {
+  font-size: 14px;
+  color: var(--dim);
+}
+
+@media (max-width: 1000px) {
+  .civs {
+    grid-template-columns: 1fr 1fr;
+  }
+  .help .cols {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .civs {
+    grid-template-columns: 1fr;
+  }
+}

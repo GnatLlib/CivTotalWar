@@ -6,8 +6,19 @@ export const FIELD_W = 420;
 export const FIELD_D = 320;
 const CELL = 4;
 
-export interface WallSeg { x0: number; x1: number; kind: 'wall' | 'gate'; hp: number; max: number; open: boolean }
-export interface Wall { z: number; segs: WallSeg[]; towers: { x: number; cd: number }[] }
+export interface WallSeg {
+  x0: number;
+  x1: number;
+  kind: 'wall' | 'gate';
+  hp: number;
+  max: number;
+  open: boolean;
+}
+export interface Wall {
+  z: number;
+  segs: WallSeg[];
+  towers: { x: number; cd: number }[];
+}
 
 /** Ground of one battle: heights, woods and (for walled cities) a wall across the field. */
 export class Field {
@@ -28,7 +39,9 @@ export class Field {
     this.amp = setup.city ? 3 : setup.hills ? 17 : 6;
     this.h = new Float32Array(this.nx * this.nz);
     this.wood = new Uint8Array(this.nx * this.nz);
-    for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) this.h[j * this.nx + i] = this.raw(i * CELL - FIELD_W / 2, j * CELL - FIELD_D / 2);
+    for (let j = 0; j < this.nz; j++)
+      for (let i = 0; i < this.nx; i++)
+        this.h[j * this.nx + i] = this.raw(i * CELL - FIELD_W / 2, j * CELL - FIELD_D / 2);
 
     const patches: [number, number, number][] = [];
     const n = setup.city ? 2 : setup.forest ? 9 : 3 + rng.int(2);
@@ -38,34 +51,52 @@ export class Field {
       const z = setup.city ? rng.range(30, 120) : rng.range(-120, 120);
       patches.push([x, z, rng.range(16, setup.forest ? 34 : 26)]);
     }
-    const density = setup.biome === 'desert' ? 0.25 : setup.biome === 'snow' || setup.biome === 'tundra' ? 0.6 : 1;
+    const density =
+      setup.biome === 'desert' ? 0.25 : setup.biome === 'snow' || setup.biome === 'tundra' ? 0.6 : 1;
     for (const [px, pz, r] of patches) {
-      for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) {
-        const x = i * CELL - FIELD_W / 2, z = j * CELL - FIELD_D / 2;
-        if (Math.hypot(x - px, z - pz) < r && density > 0.3) this.wood[j * this.nx + i] = 1;
-      }
+      for (let j = 0; j < this.nz; j++)
+        for (let i = 0; i < this.nx; i++) {
+          const x = i * CELL - FIELD_W / 2,
+            z = j * CELL - FIELD_D / 2;
+          if (Math.hypot(x - px, z - pz) < r && density > 0.3) this.wood[j * this.nx + i] = 1;
+        }
       const count = Math.round(r * r * 0.075 * density);
       for (let k = 0; k < count; k++) {
-        const a = rng.range(0, Math.PI * 2), d = Math.sqrt(rng.next()) * r;
+        const a = rng.range(0, Math.PI * 2),
+          d = Math.sqrt(rng.next()) * r;
         this.trees.push({ x: px + Math.cos(a) * d, z: pz + Math.sin(a) * d, s: rng.range(0.8, 1.35) });
       }
     }
     // A treeline frames the field; it is outside the playable area.
     for (let k = 0; k < 260 * density; k++) {
-      const a = rng.range(0, Math.PI * 2), d = rng.range(1.08, 1.5);
-      const x = Math.cos(a) * FIELD_W * 0.62 * d, z = Math.sin(a) * FIELD_D * 0.66 * d;
-      if (Math.abs(x) > FIELD_W / 2 + 4 || Math.abs(z) > FIELD_D / 2 + 4) this.trees.push({ x, z, s: rng.range(0.9, 1.6) });
+      const a = rng.range(0, Math.PI * 2),
+        d = rng.range(1.08, 1.5);
+      const x = Math.cos(a) * FIELD_W * 0.62 * d,
+        z = Math.sin(a) * FIELD_D * 0.66 * d;
+      if (Math.abs(x) > FIELD_W / 2 + 4 || Math.abs(z) > FIELD_D / 2 + 4)
+        this.trees.push({ x, z, s: rng.range(0.9, 1.6) });
     }
 
     if (setup.city?.walls) {
       const segs: WallSeg[] = [];
-      const w = 12, count = Math.floor(FIELD_W / w);
-      const x0 = (-count * w) / 2, mid = Math.floor(count / 2);
+      const w = 12,
+        count = Math.floor(FIELD_W / w);
+      const x0 = (-count * w) / 2,
+        mid = Math.floor(count / 2);
       for (let k = 0; k < count; k++) {
         const gate = k === mid || k === mid - 7 || k === mid + 7;
-        segs.push({ x0: x0 + k * w, x1: x0 + (k + 1) * w, kind: gate ? 'gate' : 'wall', hp: gate ? 800 : 1000, max: gate ? 800 : 1000, open: false });
+        segs.push({
+          x0: x0 + k * w,
+          x1: x0 + (k + 1) * w,
+          kind: gate ? 'gate' : 'wall',
+          hp: gate ? 800 : 1000,
+          max: gate ? 800 : 1000,
+          open: false,
+        });
       }
-      const towers = segs.flatMap((s, k) => (k % 4 === (mid + 2) % 4 ? [{ x: s.x0, cd: rng.range(0, 3) }] : []));
+      const towers = segs.flatMap((s, k) =>
+        k % 4 === (mid + 2) % 4 ? [{ x: s.x0, cd: rng.range(0, 3) }] : [],
+      );
       this.wall = { z: -22, segs, towers };
     }
   }
@@ -81,12 +112,21 @@ export class Field {
     return y;
   }
   height(x: number, z: number): number {
-    const fx = clamp((x + FIELD_W / 2) / CELL, 0, this.nx - 1.001), fz = clamp((z + FIELD_D / 2) / CELL, 0, this.nz - 1.001);
-    const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * this.nx + i;
-    return (this.h[k] * (1 - u) + this.h[k + 1] * u) * (1 - v) + (this.h[k + this.nx] * (1 - u) + this.h[k + this.nx + 1] * u) * v;
+    const fx = clamp((x + FIELD_W / 2) / CELL, 0, this.nx - 1.001),
+      fz = clamp((z + FIELD_D / 2) / CELL, 0, this.nz - 1.001);
+    const i = fx | 0,
+      j = fz | 0,
+      u = fx - i,
+      v = fz - j,
+      k = j * this.nx + i;
+    return (
+      (this.h[k] * (1 - u) + this.h[k + 1] * u) * (1 - v) +
+      (this.h[k + this.nx] * (1 - u) + this.h[k + this.nx + 1] * u) * v
+    );
   }
   inWood(x: number, z: number): boolean {
-    const i = Math.round((x + FIELD_W / 2) / CELL), j = Math.round((z + FIELD_D / 2) / CELL);
+    const i = Math.round((x + FIELD_W / 2) / CELL),
+      j = Math.round((z + FIELD_D / 2) / CELL);
     return i >= 0 && j >= 0 && i < this.nx && j < this.nz && this.wood[j * this.nx + i] === 1;
   }
 }

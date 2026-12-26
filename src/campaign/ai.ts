@@ -1,8 +1,44 @@
 import { ARMY_CAP, UNITS, type UnitDef } from '../data/units';
 
 import {
-  armiesOf, armyAt, armyPower, atWar, availableBuildings, availableUnits, buyCost, buyItem, canFound, canImprove, citiesOf, cityAt, cityReport, civOf, civilianAt,
-  declareWar, defencePower, detach, factionReport, findPath, foundCity, gridOf, IMPROVE_COST, improve, itemCost, makePeace, militaryPower, orderMove, rejoin, regPower, rel, removeArmy, researchable, tileFaction, tileYields, withRng, log, makeReg,
+  armiesOf,
+  armyAt,
+  armyPower,
+  atWar,
+  availableBuildings,
+  availableUnits,
+  buyCost,
+  buyItem,
+  canFound,
+  canImprove,
+  citiesOf,
+  cityAt,
+  cityReport,
+  civOf,
+  civilianAt,
+  declareWar,
+  defencePower,
+  detach,
+  factionReport,
+  findPath,
+  foundCity,
+  gridOf,
+  IMPROVE_COST,
+  improve,
+  itemCost,
+  makePeace,
+  militaryPower,
+  orderMove,
+  rejoin,
+  regPower,
+  rel,
+  removeArmy,
+  researchable,
+  tileFaction,
+  tileYields,
+  withRng,
+  log,
+  makeReg,
 } from './rules';
 import type { Army, City, Encounter, GameState, MoveResult } from './types';
 
@@ -13,8 +49,26 @@ export interface AiHooks {
 }
 
 const TECH_WEIGHT: Record<string, number> = {
-  bronze: 1.2, pottery: 1.2, husbandry: 1.1, archery: 1, writing: 1.25, iron: 1.2, masonry: 0.9, riding: 0.9, philosophy: 1.1, currency: 1.15,
-  drill: 1, mathematics: 1.05, steel: 1.2, engineering: 1.1, education: 1.2, stirrups: 1, machinery: 1, guilds: 1, banking: 1, enlightenment: 2,
+  bronze: 1.2,
+  pottery: 1.2,
+  husbandry: 1.1,
+  archery: 1,
+  writing: 1.25,
+  iron: 1.2,
+  masonry: 0.9,
+  riding: 0.9,
+  philosophy: 1.1,
+  currency: 1.15,
+  drill: 1,
+  mathematics: 1.05,
+  steel: 1.2,
+  engineering: 1.1,
+  education: 1.2,
+  stirrups: 1,
+  machinery: 1,
+  guilds: 1,
+  banking: 1,
+  enlightenment: 2,
 };
 
 export function aiResearch(s: GameState, f: number): void {
@@ -22,7 +76,13 @@ export function aiResearch(s: GameState, f: number): void {
   if (fac.research) return;
   const opts = researchable(fac);
   if (!opts.length) return;
-  fac.research = withRng(s, (r) => opts.map((t) => ({ id: t.id, v: ((TECH_WEIGHT[t.id] ?? 1) * r.range(0.8, 1.2)) / Math.sqrt(t.cost) })).sort((a, b) => b.v - a.v)[0].id);
+  fac.research = withRng(
+    s,
+    (r) =>
+      opts
+        .map((t) => ({ id: t.id, v: ((TECH_WEIGHT[t.id] ?? 1) * r.range(0.8, 1.2)) / Math.sqrt(t.cost) }))
+        .sort((a, b) => b.v - a.v)[0].id,
+  );
 }
 
 function siteScore(s: GameState, f: number, i: number): number {
@@ -30,7 +90,10 @@ function siteScore(s: GameState, f: number, i: number): number {
   if (canFound(s, f, i)) return -1;
   let v = 0;
   for (const k of g.within(i, 2)) {
-    if (s.tiles[k].owner) { v -= 1; continue; }
+    if (s.tiles[k].owner) {
+      v -= 1;
+      continue;
+    }
     const y = tileYields(s, k);
     v += y.food * 1.2 + y.prod + y.gold * 0.5 + (s.tiles[k].res ? 1.5 : 0);
   }
@@ -38,14 +101,20 @@ function siteScore(s: GameState, f: number, i: number): number {
 }
 export function bestSite(s: GameState, f: number, from: number, radius: number): number {
   const g = gridOf(s);
-  let best = -1, bv = 16;
+  let best = -1,
+    bv = 16;
   for (const i of g.within(from, radius)) {
     const v = siteScore(s, f, i);
     if (v < 0) continue;
     const crowd = s.cities.some((c) => g.dist(c.tile, i) < 4) ? 4 : 0;
-    const enemy = s.armies.some((a) => a.kind === 'army' && atWar(s, f, a.owner) && g.dist(a.tile, i) <= 2) ? 12 : 0;
+    const enemy = s.armies.some((a) => a.kind === 'army' && atWar(s, f, a.owner) && g.dist(a.tile, i) <= 2)
+      ? 12
+      : 0;
     const score = v - g.dist(from, i) * 1.3 - crowd - enemy;
-    if (score > bv) { bv = score; best = i; }
+    if (score > bv) {
+      bv = score;
+      best = i;
+    }
   }
   return best;
 }
@@ -55,40 +124,88 @@ const wantCities = (s: GameState): number => Math.min(7, 2 + Math.floor(s.turn /
 function pickUnit(s: GameState, f: number, c: City): UnitDef {
   const have: Record<string, number> = { line: 0, missile: 0, cavalry: 0, siege: 0 };
   let total = 1;
-  for (const a of armiesOf(s, f)) for (const r of a.regs) {
-    const k = UNITS[r.type].cls;
-    have[k === 'infantry' || k === 'spear' ? 'line' : k]++;
-    total++;
-  }
+  for (const a of armiesOf(s, f))
+    for (const r of a.regs) {
+      const k = UNITS[r.type].cls;
+      have[k === 'infantry' || k === 'spear' ? 'line' : k]++;
+      total++;
+    }
   const want: Record<string, number> = { line: 0.55, missile: 0.25, cavalry: 0.14, siege: 0.06 };
   return availableUnits(s, f)
     .map((d) => {
       const k = d.cls === 'infantry' || d.cls === 'spear' ? 'line' : d.cls;
       const lack = 1 + (want[k] - have[k] / total) * 2.4;
-      return { d, v: (Math.pow(d.power, 1.25) / itemCost(s, c, { kind: 'unit', id: d.id })) * Math.max(0.1, lack) };
+      return {
+        d,
+        v: (Math.pow(d.power, 1.25) / itemCost(s, c, { kind: 'unit', id: d.id })) * Math.max(0.1, lack),
+      };
     })
     .sort((a, b) => b.v - a.v)[0].d;
 }
 
 export function aiProduction(s: GameState, f: number, c: City): void {
   if (c.queue.length) return;
-  const cities = citiesOf(s, f), g = gridOf(s), rep = factionReport(s, f), fac = s.factions[f];
-  const settlers = armiesOf(s, f).filter((a) => a.kind === 'settler').length + cities.filter((x) => x.queue[0]?.id === 'settler').length;
+  const cities = citiesOf(s, f),
+    g = gridOf(s),
+    rep = factionReport(s, f),
+    fac = s.factions[f];
+  const settlers =
+    armiesOf(s, f).filter((a) => a.kind === 'settler').length +
+    cities.filter((x) => x.queue[0]?.id === 'settler').length;
   const regs = armiesOf(s, f).reduce((n, a) => n + a.regs.length, 0);
   const war = s.factions.some((o) => o.id !== f && o.alive && o.id !== s.raiders && atWar(s, f, o.id));
-  const danger = s.armies.some((a) => a.kind === 'army' && atWar(s, f, a.owner) && g.dist(a.tile, c.tile) <= 4);
+  const danger = s.armies.some(
+    (a) => a.kind === 'army' && atWar(s, f, a.owner) && g.dist(a.tile, c.tile) <= 4,
+  );
   const wantRegs = (3 + cities.length * 2.2 + s.turn / 10) * civOf(s, f).aggression * (war ? 1.6 : 1);
   const canPay = rep.gold > 1 || fac.gold > 120;
 
-  const unit = (): void => { c.queue.push({ kind: 'unit', id: pickUnit(s, f, c).id }); };
+  const unit = (): void => {
+    c.queue.push({ kind: 'unit', id: pickUnit(s, f, c).id });
+  };
   if (danger && regs < wantRegs * 1.5 && fac.gold > 0) return unit();
-  if (cities.length + settlers < wantCities(s) && c.pop >= 2 && !settlers && bestSite(s, f, c.tile, 8) >= 0) { c.queue.push({ kind: 'unit', id: 'settler' }); return; }
+  if (cities.length + settlers < wantCities(s) && c.pop >= 2 && !settlers && bestSite(s, f, c.tile, 8) >= 0) {
+    c.queue.push({ kind: 'unit', id: 'settler' });
+    return;
+  }
   if (regs < wantRegs * 0.6 && canPay) return unit();
 
-  const order = rep.gold < 4 ? ['market', 'bank', 'guildhall', 'monument', 'granary', 'library', 'workshop', 'temple', 'aqueduct', 'university', 'walls', 'barracks', 'stables']
-    : ['monument', 'granary', 'library', 'market', 'workshop', 'university', 'aqueduct', 'temple', 'barracks', 'guildhall', 'bank', 'walls', 'stables'];
+  const order =
+    rep.gold < 4
+      ? [
+          'market',
+          'bank',
+          'guildhall',
+          'monument',
+          'granary',
+          'library',
+          'workshop',
+          'temple',
+          'aqueduct',
+          'university',
+          'walls',
+          'barracks',
+          'stables',
+        ]
+      : [
+          'monument',
+          'granary',
+          'library',
+          'market',
+          'workshop',
+          'university',
+          'aqueduct',
+          'temple',
+          'barracks',
+          'guildhall',
+          'bank',
+          'walls',
+          'stables',
+        ];
   const avail = availableBuildings(s, c);
-  const b = order.map((id) => avail.find((x) => x.id === id)).find((x) => x && !(x.id === 'barracks' && c.pop < 5) && !(x.id === 'stables' && c.pop < 6));
+  const b = order
+    .map((id) => avail.find((x) => x.id === id))
+    .find((x) => x && !(x.id === 'barracks' && c.pop < 5) && !(x.id === 'stables' && c.pop < 6));
   const wantB = b && (regs >= wantRegs || withRng(s, (r) => r.chance(war ? 0.35 : 0.6)));
   if (wantB) c.queue.push({ kind: 'building', id: b.id });
   else if (regs < wantRegs * 1.4 && canPay) unit();
@@ -116,11 +233,15 @@ function borderDist(s: GameState, a: number, b: number): number {
 }
 
 async function diplomacy(s: GameState, f: number, h: AiHooks): Promise<void> {
-  const mine = militaryPower(s, f), ag = civOf(s, f).aggression * { easy: 0.7, normal: 1, hard: 1.25 }[s.difficulty];
-  const wars = s.factions.filter((o) => o.id !== f && o.id !== s.raiders && o.alive && atWar(s, f, o.id)).length;
+  const mine = militaryPower(s, f),
+    ag = civOf(s, f).aggression * { easy: 0.7, normal: 1, hard: 1.25 }[s.difficulty];
+  const wars = s.factions.filter(
+    (o) => o.id !== f && o.id !== s.raiders && o.alive && atWar(s, f, o.id),
+  ).length;
   for (const o of s.factions) {
     if (o.id === f || o.id === s.raiders || !o.alive) continue;
-    const r = rel(s, f, o.id), d = borderDist(s, f, o.id);
+    const r = rel(s, f, o.id),
+      d = borderDist(s, f, o.id);
     if (r.war) {
       if (s.turn - r.since >= 10 && peaceScore(s, f, o.id) > 0.4 && withRng(s, (x) => x.chance(0.35))) {
         if (o.human) {
@@ -132,18 +253,26 @@ async function diplomacy(s: GameState, f: number, h: AiHooks): Promise<void> {
       }
       continue;
     }
-    if (f < o.id || o.human) r.opinion = Math.max(-60, Math.min(60, r.opinion + (r.trade ? 1 : 0) - (d < 7 ? 0.7 : d < 10 ? 0.2 : -0.3)));
+    if (f < o.id || o.human)
+      r.opinion = Math.max(
+        -60,
+        Math.min(60, r.opinion + (r.trade ? 1 : 0) - (d < 7 ? 0.7 : d < 10 ? 0.2 : -0.3)),
+      );
     const peaceLen = s.turn - r.since;
     if (!r.trade && !o.human && tradeScore(s, f, o.id) > 0.5 && tradeScore(s, o.id, f) > 0.5) r.trade = true;
     if (peaceLen < 14 || s.turn < 22 || wars > 0 || d > 14 || !citiesOf(s, f).length) continue;
     const ratio = mine / (militaryPower(s, o.id) + 12);
     const want = (ratio * ag - 0.92) * 0.2 - r.opinion * 0.0012 - (r.trade ? 0.05 : 0);
-    if (want > 0 && withRng(s, (x) => x.chance(Math.min(0.25, want)))) { declareWar(s, f, o.id); return; }
+    if (want > 0 && withRng(s, (x) => x.chance(Math.min(0.25, want)))) {
+      declareWar(s, f, o.id);
+      return;
+    }
   }
 }
 
 async function go(s: GameState, a: Army, dest: number, h: AiHooks): Promise<void> {
-  const from = a.tile, r = orderMove(s, a, dest);
+  const from = a.tile,
+    r = orderMove(s, a, dest);
   if (!r) return;
   if (r.steps.length) await h.move(a, from, r);
   if (r.encounter) await h.fight(r.encounter);
@@ -151,15 +280,26 @@ async function go(s: GameState, a: Army, dest: number, h: AiHooks): Promise<void
 
 async function settlerTurn(s: GameState, a: Army, h: AiHooks): Promise<void> {
   const noCity = !citiesOf(s, a.owner).length;
-  if (noCity && !canFound(s, a.owner, a.tile)) { foundCity(s, a); return; }
+  if (noCity && !canFound(s, a.owner, a.tile)) {
+    foundCity(s, a);
+    return;
+  }
   const goal = bestSite(s, a.owner, a.tile, noCity ? 5 : 9);
-  if (goal === a.tile) { foundCity(s, a); return; }
+  if (goal === a.tile) {
+    foundCity(s, a);
+    return;
+  }
   if (goal < 0 || !findPath(s, a, goal)) {
     if (!canFound(s, a.owner, a.tile)) foundCity(s, a);
     else {
       const c = cityAt(s, a.tile);
-      if (c && s.turn % 4 === 0) { c.pop++; removeArmy(s, a); }
-      else if (!c) { const home = citiesOf(s, a.owner)[0]; if (home) await go(s, a, home.tile, h); }
+      if (c && s.turn % 4 === 0) {
+        c.pop++;
+        removeArmy(s, a);
+      } else if (!c) {
+        const home = citiesOf(s, a.owner)[0];
+        if (home) await go(s, a, home.tile, h);
+      }
     }
     return;
   }
@@ -168,23 +308,35 @@ async function settlerTurn(s: GameState, a: Army, h: AiHooks): Promise<void> {
 }
 
 async function scoutTurn(s: GameState, a: Army, h: AiHooks): Promise<void> {
-  if (s.turn > 35) { removeArmy(s, a); return; }
+  if (s.turn > 35) {
+    removeArmy(s, a);
+    return;
+  }
   const g = gridOf(s);
   const ruins = g.within(a.tile, 7).filter((i) => s.tiles[i].ruin && findPath(s, a, i));
   const near = g.within(a.tile, 4).filter((i) => findPath(s, a, i)?.length);
   if (ruins.length) await go(s, a, ruins.sort((x, y) => g.dist(a.tile, x) - g.dist(a.tile, y))[0], h);
-  else if (near.length) await go(s, a, withRng(s, (r) => r.pick(near)), h);
+  else if (near.length)
+    await go(
+      s,
+      a,
+      withRng(s, (r) => r.pick(near)),
+      h,
+    );
 }
 
 const threatAt = (s: GameState, f: number, tile: number, r: number): number => {
   const g = gridOf(s);
   let t = 0;
-  for (const a of s.armies) if (a.kind === 'army' && atWar(s, f, a.owner) && g.dist(a.tile, tile) <= r) t += armyPower(a);
+  for (const a of s.armies)
+    if (a.kind === 'army' && atWar(s, f, a.owner) && g.dist(a.tile, tile) <= r) t += armyPower(a);
   return t;
 };
 
 async function armyTurn(s: GameState, army: Army, h: AiHooks): Promise<void> {
-  const f = army.owner, g = gridOf(s), home = cityAt(s, army.tile);
+  const f = army.owner,
+    g = gridOf(s),
+    home = cityAt(s, army.tile);
   let a = army;
   const bold = { easy: 1.35, normal: 1.15, hard: 1.05 }[s.difficulty];
 
@@ -192,15 +344,25 @@ async function armyTurn(s: GameState, army: Army, h: AiHooks): Promise<void> {
   if (home && home.owner === f) {
     const threat = threatAt(s, f, home.tile, 3);
     if (threat > 0) {
-      const foe = s.armies.filter((x) => x.kind === 'army' && atWar(s, f, x.owner) && g.dist(x.tile, home.tile) <= 2).sort((x, y) => armyPower(x) - armyPower(y))[0];
-      if (foe && armyPower(a) > defencePower(s, foe.tile) * bold && !cityAt(s, foe.tile)) await go(s, a, foe.tile, h);
+      const foe = s.armies
+        .filter((x) => x.kind === 'army' && atWar(s, f, x.owner) && g.dist(x.tile, home.tile) <= 2)
+        .sort((x, y) => armyPower(x) - armyPower(y))[0];
+      if (foe && armyPower(a) > defencePower(s, foe.tile) * bold && !cityAt(s, foe.tile))
+        await go(s, a, foe.tile, h);
       return;
     }
     const keep = a.regs.length >= 4 ? 1 : a.regs.length;
     const ready = a.regs.filter((r) => r.men >= UNITS[r.type].men * 0.75);
     if (a.regs.length - keep < 3 || ready.length < a.regs.length * 0.7) return;
-    const stay = [...a.regs].sort((x, y) => regPower(x) - regPower(y)).slice(0, keep).map((r) => r.id);
-    const field = detach(s, a, a.regs.filter((r) => !stay.includes(r.id)).map((r) => r.id));
+    const stay = [...a.regs]
+      .sort((x, y) => regPower(x) - regPower(y))
+      .slice(0, keep)
+      .map((r) => r.id);
+    const field = detach(
+      s,
+      a,
+      a.regs.filter((r) => !stay.includes(r.id)).map((r) => r.id),
+    );
     if (!field) return;
     [field.general, a.general] = [a.general, field.general];
     a = field;
@@ -214,15 +376,22 @@ async function armyTurn(s: GameState, army: Army, h: AiHooks): Promise<void> {
 }
 
 async function campaign(s: GameState, a: Army, h: AiHooks, bold: number): Promise<void> {
-  const f = a.owner, g = gridOf(s), p = armyPower(a);
+  const f = a.owner,
+    g = gridOf(s),
+    p = armyPower(a);
   const strength = a.regs.reduce((n, r) => n + r.men / UNITS[r.type].men, 0) / Math.max(1, a.regs.length);
 
-  const foes = s.armies.filter((x) => x.kind === 'army' && atWar(s, f, x.owner) && g.dist(x.tile, a.tile) <= 5 && !cityAt(s, x.tile));
+  const foes = s.armies.filter(
+    (x) => x.kind === 'army' && atWar(s, f, x.owner) && g.dist(x.tile, a.tile) <= 5 && !cityAt(s, x.tile),
+  );
   for (const x of foes.sort((m, n) => g.dist(m.tile, a.tile) - g.dist(n.tile, a.tile)))
     if (p > defencePower(s, x.tile) * bold && findPath(s, a, x.tile)) return go(s, a, x.tile, h);
 
   const cities = citiesOf(s, f);
-  const hot = cities.map((c) => ({ c, t: threatAt(s, f, c.tile, 3) })).filter((x) => x.t > 0 && g.dist(x.c.tile, a.tile) <= 8).sort((x, y) => y.t - x.t)[0];
+  const hot = cities
+    .map((c) => ({ c, t: threatAt(s, f, c.tile, 3) }))
+    .filter((x) => x.t > 0 && g.dist(x.c.tile, a.tile) <= 8)
+    .sort((x, y) => y.t - x.t)[0];
   if (hot && hot.c.tile !== a.tile && findPath(s, a, hot.c.tile)) return go(s, a, hot.c.tile, h);
 
   const base = cities.slice().sort((x, y) => g.dist(x.tile, a.tile) - g.dist(y.tile, a.tile))[0];
@@ -232,19 +401,36 @@ async function campaign(s: GameState, a: Army, h: AiHooks, bold: number): Promis
   }
 
   // Gather before a real campaign.
-  const mates = armiesOf(s, f).filter((x) => x !== a && x.kind === 'army' && !cityAt(s, x.tile) && x.regs.length + a.regs.length <= ARMY_CAP && g.dist(x.tile, a.tile) <= 9);
+  const mates = armiesOf(s, f).filter(
+    (x) =>
+      x !== a &&
+      x.kind === 'army' &&
+      !cityAt(s, x.tile) &&
+      x.regs.length + a.regs.length <= ARMY_CAP &&
+      g.dist(x.tile, a.tile) <= 9,
+  );
   const targets = s.cities
     .filter((c) => c.owner !== f && atWar(s, f, c.owner))
     .map((c) => ({ c, d: g.dist(c.tile, a.tile), def: defencePower(s, c.tile) }))
     .sort((x, y) => x.d + x.def * 0.12 - (y.d + y.def * 0.12));
-  const pals = armiesOf(s, f).filter((x) => x !== a && x.kind === 'army' && !cityAt(s, x.tile) && g.dist(x.tile, a.tile) <= 2).reduce((n, x) => n + armyPower(x), 0);
+  const pals = armiesOf(s, f)
+    .filter((x) => x !== a && x.kind === 'army' && !cityAt(s, x.tile) && g.dist(x.tile, a.tile) <= 2)
+    .reduce((n, x) => n + armyPower(x), 0);
   for (const t of targets.slice(0, 3)) {
     if (t.d > 16 || p + pals < t.def * bold) continue;
     if (findPath(s, a, t.c.tile)) return go(s, a, t.c.tile, h);
   }
-  if (targets.length && mates.length && a.regs.length <= mates[0].regs.length && findPath(s, a, mates[0].tile)) return go(s, a, mates[0].tile, h);
+  if (
+    targets.length &&
+    mates.length &&
+    a.regs.length <= mates[0].regs.length &&
+    findPath(s, a, mates[0].tile)
+  )
+    return go(s, a, mates[0].tile, h);
 
-  const camps = [...s.tiles.keys()].filter((i) => s.tiles[i].camp && g.dist(i, a.tile) <= 9 && p > defencePower(s, i) * bold).sort((x, y) => g.dist(x, a.tile) - g.dist(y, a.tile));
+  const camps = [...s.tiles.keys()]
+    .filter((i) => s.tiles[i].camp && g.dist(i, a.tile) <= 9 && p > defencePower(s, i) * bold)
+    .sort((x, y) => g.dist(x, a.tile) - g.dist(y, a.tile));
   for (const c of camps.slice(0, 2)) if (findPath(s, a, c)) return go(s, a, c, h);
 
   if (!base) return;
@@ -282,7 +468,8 @@ export function autoImprove(s: GameState, f: number, reserve: number): void {
 }
 
 export async function raiderTurn(s: GameState, h: AiHooks): Promise<void> {
-  const f = s.raiders, g = gridOf(s);
+  const f = s.raiders,
+    g = gridOf(s);
   const cap = 3 + Math.floor(s.turn / 25);
   const roaming = armiesOf(s, f).filter((a) => !s.tiles[a.tile].camp);
   s.tiles.forEach((t, i) => {
@@ -291,10 +478,22 @@ export async function raiderTurn(s: GameState, h: AiHooks): Promise<void> {
     if (!withRng(s, (r) => r.chance(0.075))) return;
     const type = s.turn > 70 ? 'swordsmen' : s.turn > 35 ? 'spearmen' : 'warband';
     const n = 2 + Math.floor(s.turn / 30);
-    const regs = Array.from({ length: n }, (_, k) => makeReg(s, k === n - 1 && s.turn > 20 ? 'archers' : type, 0, 0.85));
+    const regs = Array.from({ length: n }, (_, k) =>
+      makeReg(s, k === n - 1 && s.turn > 20 ? 'archers' : type, 0, 0.85),
+    );
     if (!here) spawnRaiders(s, i, regs);
     else if (roaming.length < cap && s.turn > 12) {
-      const free = g.adj(i).find((k) => !armyAt(s, k) && !civilianAt(s, k) && !cityAt(s, k) && !s.tiles[k].mountain && s.tiles[k].t !== 'coast' && s.tiles[k].t !== 'ocean');
+      const free = g
+        .adj(i)
+        .find(
+          (k) =>
+            !armyAt(s, k) &&
+            !civilianAt(s, k) &&
+            !cityAt(s, k) &&
+            !s.tiles[k].mountain &&
+            s.tiles[k].t !== 'coast' &&
+            s.tiles[k].t !== 'ocean',
+        );
       if (free !== undefined) spawnRaiders(s, free, regs);
     }
   });
@@ -302,19 +501,41 @@ export async function raiderTurn(s: GameState, h: AiHooks): Promise<void> {
     if (!s.armies.includes(a)) continue;
     const p = armyPower(a);
     const goals = [
-      ...s.armies.filter((x) => x.owner !== f && g.dist(x.tile, a.tile) <= 5 && !cityAt(s, x.tile)).map((x) => ({ tile: x.tile, def: x.kind === 'army' ? defencePower(s, x.tile) : 0 })),
-      ...s.cities.filter((c) => g.dist(c.tile, a.tile) <= 11 && c.unrest === 0).map((c) => ({ tile: c.tile, def: defencePower(s, c.tile) })),
-    ].filter((t) => p > t.def * 1.05).sort((x, y) => g.dist(x.tile, a.tile) - g.dist(y.tile, a.tile));
+      ...s.armies
+        .filter((x) => x.owner !== f && g.dist(x.tile, a.tile) <= 5 && !cityAt(s, x.tile))
+        .map((x) => ({ tile: x.tile, def: x.kind === 'army' ? defencePower(s, x.tile) : 0 })),
+      ...s.cities
+        .filter((c) => g.dist(c.tile, a.tile) <= 11 && c.unrest === 0)
+        .map((c) => ({ tile: c.tile, def: defencePower(s, c.tile) })),
+    ]
+      .filter((t) => p > t.def * 1.05)
+      .sort((x, y) => g.dist(x.tile, a.tile) - g.dist(y.tile, a.tile));
     const t = goals.find((x) => findPath(s, a, x.tile));
     if (t) await go(s, a, t.tile, h);
     else {
       const near = g.adj(a.tile).filter((i) => findPath(s, a, i)?.length && !cityAt(s, i));
-      if (near.length) await go(s, a, withRng(s, (r) => r.pick(near)), h);
+      if (near.length)
+        await go(
+          s,
+          a,
+          withRng(s, (r) => r.pick(near)),
+          h,
+        );
     }
   }
 }
 function spawnRaiders(s: GameState, tile: number, regs: Army['regs']): void {
-  s.armies.push({ id: s.nextId++, owner: s.raiders, tile, kind: 'army', mp: 3, regs, general: { name: withRng(s, (r) => r.pick(civOf(s, s.raiders).generals)), level: 1, xp: 0 }, path: [], resting: false });
-  if (s.explored[tile] && s.cities.some((c) => c.owner === 0 && gridOf(s).dist(c.tile, tile) <= 7)) log(s, 'Raiders are gathering near your borders.', 'bad', tile);
+  s.armies.push({
+    id: s.nextId++,
+    owner: s.raiders,
+    tile,
+    kind: 'army',
+    mp: 3,
+    regs,
+    general: { name: withRng(s, (r) => r.pick(civOf(s, s.raiders).generals)), level: 1, xp: 0 },
+    path: [],
+    resting: false,
+  });
+  if (s.explored[tile] && s.cities.some((c) => c.owner === 0 && gridOf(s).dist(c.tile, tile) <= 7))
+    log(s, 'Raiders are gathering near your borders.', 'bad', tile);
 }
-
