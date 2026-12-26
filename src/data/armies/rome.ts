@@ -1055,7 +1055,7 @@ export const ROME = book({
       tech: 'iron',
       from: ['shod'],
       cls: ['spear'],
-      add: { atk: 3, dmg: 0.5, vsCav: -1 },
+      add: { atk: 2.5, dmg: 0.46, vsCav: -1 },
       desc: 'Wide iron heads for fighting men on foot. A little less sure against horses.',
     },
     {
@@ -1067,7 +1067,7 @@ export const ROME = book({
       tech: 'drill',
       from: ['shod'],
       cls: ['spear'],
-      add: { vsCav: 11, atk: -1 },
+      add: { vsCav: 17, atk: -1 },
       desc: 'An extra arm of ash shaft. Horses meet it early, men step inside it.',
     },
     {
@@ -1173,7 +1173,7 @@ export const ROME = book({
       from: ['buttspike'],
       cls: ['cavalry'],
       not: ['exploratores', 'horse-sagittarii'],
-      add: { charge: 14, dmg: 1, def: -2 },
+      add: { charge: 16, dmg: 1.13, def: -2 },
       desc: 'Everything for the first shock, and little to parry with afterwards.',
     },
     {
@@ -1580,7 +1580,7 @@ export const ROME = book({
       tech: 'husbandry',
       cls: ['cavalry'],
       add: { atk: 1 },
-      mul: { tire: 0.8 },
+      mul: { tire: 0.75 },
       desc: 'Less chafing for horse and rider, so both last longer.',
     },
     {
@@ -1617,7 +1617,7 @@ export const ROME = book({
       tech: 'stirrups',
       from: ['horned'],
       cls: ['cavalry'],
-      add: { armor: 10, charge: 8, atk: 2, def: 2 },
+      add: { armor: 9.5, charge: 7.5, atk: 2, def: 2 },
       mul: { walk: 0.96, run: 0.96 },
       desc: 'Leather and bronze for the horse’s head and chest. It will face spears, a little slower.',
     },
@@ -1746,7 +1746,7 @@ export const ROME = book({
       tech: 'machinery',
       from: ['stakes'],
       cls: ['missile', 'siege'],
-      mul: { reload: 0.88, scatter: 0.8 },
+      mul: { reload: 0.88, scatter: 0.81 },
       add: { ammo: 6 },
       desc: 'Specialists on lifelong pay. Every man knows his task, and nobody waits for orders.',
     },

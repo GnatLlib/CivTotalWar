@@ -1024,7 +1024,7 @@ export const PERSIA = book({
       from: ['akinakes'],
       desc: 'Long narrow axes that bite deep and leave the arm exposed.',
       cls: ['infantry', 'spear'],
-      add: { atk: 4, dmg: 0.4, def: -1 },
+      add: { atk: 3.5, dmg: 0.37, def: -1 },
     },
     {
       id: 'kopides',
@@ -1202,8 +1202,8 @@ export const PERSIA = book({
       cls: ['missile', 'infantry', 'spear', 'cavalry'],
       lines: ARCHERS,
       not: NO_BOW,
-      add: { range: 8, ammo: 3 },
-      mul: { reload: 0.93 },
+      add: { range: 7.5, ammo: 3 },
+      mul: { reload: 0.94 },
     },
     {
       id: 'sinew',
@@ -1247,8 +1247,8 @@ export const PERSIA = book({
       cls: ['missile', 'infantry', 'spear', 'cavalry'],
       lines: ARCHERS,
       not: NO_BOW,
-      add: { range: 28, ammo: 3 },
-      mul: { mdmg: 1.07, scatter: 0.96, reload: 0.94 },
+      add: { range: 26, ammo: 3 },
+      mul: { mdmg: 1.06, scatter: 0.96, reload: 0.94 },
     },
 
     // Engine works
@@ -1361,7 +1361,7 @@ export const PERSIA = book({
       cls: ['missile', 'infantry', 'spear', 'cavalry'],
       lines: ARCHERS,
       not: NO_BOW,
-      add: { ammo: 5 },
+      add: { ammo: 4 },
     },
     {
       id: 'gorytos',
@@ -1391,7 +1391,7 @@ export const PERSIA = book({
       lines: ARCHERS,
       not: NO_BOW,
       add: { ammo: 5 },
-      mul: { scatter: 0.75 },
+      mul: { scatter: 0.77 },
     },
     {
       id: 'arrowcamels',
@@ -1472,7 +1472,7 @@ export const PERSIA = book({
       line: 'shields',
       desc: 'Fresh wicker, light on the arm and quickly replaced.',
       cls: ['infantry', 'spear', 'missile', 'cavalry'],
-      add: { def: 2 },
+      add: { def: 1.5 },
     },
     {
       id: 'rawhide',
@@ -1484,7 +1484,7 @@ export const PERSIA = book({
       from: ['willow'],
       desc: 'Ox hide laced over the wicker stops points as well as edges.',
       cls: ['infantry', 'spear', 'missile', 'cavalry'],
-      add: { def: 2, armor: 3 },
+      add: { def: 1.5, armor: 2.5 },
     },
     {
       id: 'pavise',
@@ -1496,7 +1496,7 @@ export const PERSIA = book({
       from: ['rawhide'],
       desc: 'A stake holds the shield upright like a wall. Good cover, and slow to carry forward.',
       cls: ['infantry', 'spear'],
-      add: { def: 3, armor: 5 },
+      add: { def: 2.5, armor: 5 },
       mul: { walk: 0.95, run: 0.95 },
     },
     {
@@ -1509,7 +1509,7 @@ export const PERSIA = book({
       from: ['rawhide'],
       desc: 'Thin metal cut away for the spear arm. Good cover that never gets in the way.',
       cls: ['infantry', 'spear', 'missile', 'cavalry'],
-      add: { def: 3, atk: 1, armor: 4 },
+      add: { def: 2.5, atk: 1, armor: 3.5 },
     },
     {
       id: 'silkcord',
@@ -1627,7 +1627,7 @@ export const PERSIA = book({
       desc: 'A second horse for every rider keeps the first one fresh.',
       cls: ['cavalry'],
       not: CAMELS,
-      mul: { tire: 0.65, run: 1.04, walk: 1.04 },
+      mul: { tire: 0.53, run: 1.05, walk: 1.05 },
     },
     {
       id: 'ferghana',
@@ -1721,7 +1721,7 @@ export const PERSIA = book({
       from: ['scaletrapper', 'chamfron'],
       desc: 'Plated from ears to tail. Slow to start and very hard to stop.',
       cls: ['cavalry'],
-      add: { armor: 16, charge: 10, def: 3 },
+      add: { armor: 12, charge: 7.5, def: 2.5 },
       mul: { run: 0.92, walk: 0.92 },
     },
 
@@ -1791,8 +1791,8 @@ export const PERSIA = book({
       from: ['reckoning'],
       desc: 'One beat to load and one to loose, until the enemy must fight in the shade.',
       cls: ['missile', 'siege'],
-      add: { range: 10, ammo: 3 },
-      mul: { reload: 0.94, scatter: 0.75 },
+      add: { range: 8, ammo: 3 },
+      mul: { reload: 0.95, scatter: 0.77 },
     },
 
     // Court and custom: nerve for foot and horse
@@ -1830,7 +1830,7 @@ export const PERSIA = book({
       from: ['oath'],
       desc: 'Gold armlets for the first over the enemy line. They push hard and guard themselves less.',
       cls: ['infantry', 'spear', 'cavalry'],
-      add: { atk: 5, morale: 8, charge: 4, def: -1 },
+      add: { atk: 4.5, morale: 7.5, charge: 4, def: -1 },
     },
     {
       id: 'tenthousand',
