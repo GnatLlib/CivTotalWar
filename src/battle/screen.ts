@@ -125,12 +125,11 @@ export class BattleScreen {
       ),
       this.msgs,
       this.boxEl,
-      this.info,
       h(
         'footer.battle-bottom',
         {},
         h('div.map-wrap.panel', {}, this.map),
-        h('div.command', {}, this.orders, h('div.cards')),
+        h('div.command', {}, this.info, this.orders, h('div.cards')),
       ),
     );
     const bt = (ic: string, label: string, f: () => void, on: () => boolean): HTMLElement => {
@@ -1007,7 +1006,6 @@ export class BattleScreen {
     const row = (k: string, a: number, b: number): HTMLElement =>
       h('tr', {}, h('td.num', {}, a), h('th', {}, k), h('td.num', {}, b));
     this.root.querySelector('.battle-bottom')?.remove();
-    this.info.remove();
     const btn = h('button.primary', { onclick: () => this.done(o) }, 'Continue');
     this.root.append(
       h(
