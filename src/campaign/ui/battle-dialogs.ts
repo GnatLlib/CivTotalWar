@@ -63,7 +63,7 @@ export function preBattle(
       : '',
     setup.city?.walls ? 'Walls: break the gates, or bring catapults.' : '',
     setup.hills && !setup.city ? 'The defender holds the high ground.' : '',
-    setup.forest && !setup.city ? 'Woods slow cavalry and hide men from arrows.' : '',
+    setup.forest && !setup.city ? 'Woods slow cavalry, shelter men from arrows and can hide an ambush.' : '',
   ]
     .filter(Boolean)
     .join(' ');

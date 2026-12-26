@@ -364,6 +364,11 @@ export function howToPlay(): void {
             {},
             'Found cities, research, recruit regiments and march them as armies. Win by taking every rival capital, by completing Enlightenment, or by leading the score on the last turn.',
           ),
+          h(
+            'p',
+            {},
+            'Pottery lets your people sail. March onto a coast to board ships, and onto a shore to land; either ends the move. Mathematics opens the ocean.',
+          ),
           keys([
             ['Left click', 'Select. Click again to cycle what stands on a tile'],
             ['Right click', 'March, merge or attack'],
