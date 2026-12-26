@@ -1,4 +1,5 @@
 import { CIVS } from '../data/civs';
+import { startingArmy } from '../data/rosters';
 import { Rng } from '../core/rng';
 import { generateMap } from './mapgen';
 import { gridOf, log, makeReg, refreshExplored, spawn, withRng } from './rules';
@@ -49,12 +50,13 @@ export function newGame(o: NewGame): GameState {
   };
   map.starts.forEach((tile, f) => {
     spawn(s, f, tile, 'settler', []);
-    spawn(s, f, tile, 'army', [
-      makeReg(s, 'warband'),
-      makeReg(s, 'warband'),
-      makeReg(s, 'warband'),
-      makeReg(s, 'warband'),
-    ]);
+    spawn(
+      s,
+      f,
+      tile,
+      'army',
+      startingArmy(civs[f]).map((d) => makeReg(s, d.id)),
+    );
     const side = gridOf(s)
       .adj(tile)
       .find((t) => !s.tiles[t].mountain && s.tiles[t].t !== 'coast' && s.tiles[t].t !== 'ocean');

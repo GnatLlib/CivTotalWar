@@ -44,7 +44,7 @@ export const CIVS: CivDef[] = [
     aggression: 1.1,
     perk: 'Foot regiments cost 15% less',
     about:
-      'Rome raises more foot soldiers for the same effort. Infantry, spears and archers all come cheaper; cavalry and catapults do not.',
+      'Rome raises more foot soldiers for the same effort. Infantry, spears and archers all come cheaper; cavalry and siege engines do not.',
     bonus: { footDiscount: 0.15 },
     cities: [
       'Roma',
@@ -129,10 +129,10 @@ export const CIVS: CivDef[] = [
     color: 0x1f8f86,
     accent: 0xf0d27a,
     aggression: 0.7,
-    perk: '+2 food in every city',
+    perk: '+1 food in every city',
     about:
       'Egyptian cities are well fed, so they grow sooner and can work poorer land. More citizens mean more science and more output.',
-    bonus: { food: 2 },
+    bonus: { food: 1 },
     cities: [
       'Memphis',
       'Thebes',

@@ -1,14 +1,42 @@
 /* Faction overview. */
 .modal.factions {
-  width: min(1320px, 100%);
+  width: min(1480px, 100%);
+  height: 100%;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
   /* Dense figures need a plain ground, with no title showing through. */
   background: var(--ink);
 }
+.factions > header {
+  grid-column: 1 / -1;
+  padding: 9px 18px;
+}
 .factions .body {
-  --tabs: 66px;
-  gap: 14px;
-  /* The nations and the table heading stick to the top edge, so nothing may show above them. */
-  padding-top: 0;
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 18px 14px;
+  overflow: hidden;
+}
+/* Only the page scrolls: the nations and the choice of page stay in sight. */
+.fo-page {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+}
+.fo-page.trees {
+  overflow: hidden;
+  align-content: stretch;
+}
+.fo-side {
+  width: 372px;
+  overflow: auto;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--ink-2);
 }
 .factions h3 {
   font-size: 22px;
@@ -17,18 +45,12 @@
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 8px;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  height: var(--tabs);
-  padding: 13px 0 9px;
-  background: var(--ink);
 }
 .fo-tab {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 10px;
+  padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: 3px;
   background: var(--ink-2);
@@ -92,9 +114,24 @@
   width: 14px;
   background: var(--a);
 }
+.fo-words {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 12px 28px;
+}
+.fo-words h4 {
+  margin: 0 0 3px;
+  font: 400 19px/1.2 var(--display);
+  color: var(--a);
+}
 .fo-about {
   max-width: 75ch;
   font-size: 17px;
+}
+.fo-best {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
 }
 .fo-traits {
   display: grid;
@@ -145,7 +182,7 @@
 }
 .fo-table thead {
   position: sticky;
-  top: var(--tabs);
+  top: 0;
   z-index: 1;
   background: var(--ink);
   box-shadow: 0 1px var(--line);
@@ -241,8 +278,10 @@
   align-items: center;
   gap: 12px;
 }
-.fo-unit b {
+.fo-unit b,
+.fo-name {
   margin-right: 8px;
+  padding: 0;
   font: 400 18px var(--display);
 }
 .fo-unit small {
@@ -285,6 +324,10 @@
 }
 .fo-notes dd {
   margin: 0;
+}
+
+.fo-name:hover {
+  text-decoration: underline;
 }
 
 /* Too narrow for thirteen columns: each regiment becomes a card and the headings a row of sort buttons. */
@@ -360,12 +403,7 @@
   }
 }
 @media (max-width: 620px) {
-  .factions .body {
-    --tabs: 0px;
-  }
   .fo-tabs {
-    position: static;
-    height: auto;
     grid-template-columns: repeat(3, 1fr);
   }
   .fo-table tbody tr {

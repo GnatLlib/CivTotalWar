@@ -309,10 +309,14 @@
 .queue .link {
   margin-left: 8px;
 }
+.older {
+  justify-self: start;
+  margin: 3px 0 2px 6px;
+}
 .buildlist {
   display: grid;
   gap: 3px;
-  max-height: 250px;
+  max-height: 300px;
   overflow: auto;
 }
 .build {
@@ -329,6 +333,28 @@
 }
 .build.on {
   box-shadow: inset 3px 0 var(--brass);
+}
+.buildgroup {
+  display: grid;
+  gap: 3px;
+}
+.buildgroup + .buildgroup {
+  margin-top: 5px;
+}
+.build[aria-disabled] {
+  background: none;
+  cursor: not-allowed;
+}
+.build[aria-disabled] b,
+.build[aria-disabled] .ic {
+  opacity: 0.6;
+}
+.build .what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 9px;
+  align-items: baseline;
+  min-width: 0;
 }
 .build b {
   font-weight: 500;
@@ -424,6 +450,19 @@
   box-shadow:
     0 0 0 2px #ffe9a8,
     0 2px 6px #0007;
+}
+.sidepanel .cards:has(.carried) .ucard {
+  height: 82px;
+}
+.sidepanel .ucard .carried {
+  margin-top: 1px;
+  /* Two pieces and a banner fit side by side. */
+  gap: 1px;
+  font-size: 11px;
+}
+.tooltip .sub {
+  font-size: 13px;
+  color: var(--dim);
 }
 .aboard {
   display: flex;

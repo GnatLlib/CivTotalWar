@@ -1,6 +1,8 @@
 import type { BattleOutcome, BattleSetup, Biome, SideMods, SideSetup, UnitSetup } from '../battle/types';
 import { clamp } from '../core/noise';
+import { CIV } from '../data/civs';
 import { carriedPower } from '../data/gear';
+import { rating } from '../data/rating';
 import { UNITS, BATTLE_CAP } from '../data/units';
 import {
   armyById,
@@ -14,6 +16,7 @@ import {
   civOf,
   gainGeneralXp,
   gridOf,
+  hasEngines,
   isWater,
   log,
   militia,
@@ -22,6 +25,7 @@ import {
   removeArmy,
   stepCost,
   tileFaction,
+  WALLS,
   withRng,
 } from './rules';
 import type { Army, City, Encounter, GameState } from './types';
@@ -107,7 +111,15 @@ export function buildSetup(s: GameState, e: Encounter): BattleSetup {
       units: UnitSetup[] = [];
     for (const a of main ? [main, ...help] : help)
       for (const r of a.regs)
-        if (units.length < BATTLE_CAP) units.push({ regId: r.id, type: r.type, men: r.men, xp: r.xp });
+        if (units.length < BATTLE_CAP)
+          units.push({
+            regId: r.id,
+            type: r.type,
+            men: r.men,
+            xp: r.xp,
+            ...(r.equipment?.length && { equipment: [...r.equipment] }),
+            ...(r.banner && { banner: r.banner }),
+          });
     if (city) {
       for (let i = 0; i < militia(city) && units.length < BATTLE_CAP; i++) {
         const men = Math.round(UNITS.militia.men * city.guard);
@@ -156,13 +168,35 @@ export function buildSetup(s: GameState, e: Encounter): BattleSetup {
   };
 }
 
+/** What a nation's gift for shooting or charging adds to one of its regiments, by nation and type. */
+const PERKS = new Map<string, number>();
+function perk(civ: string, type: string): number {
+  const { rangeMul, ammoMul, chargeMul } = CIV[civ]?.bonus ?? {};
+  if (!rangeMul && !ammoMul && !chargeMul) return 1;
+  const key = `${civ} ${type}`,
+    d = UNITS[type];
+  let k = PERKS.get(key);
+  if (k === undefined) {
+    const gifted = {
+      ...d,
+      range: d.range * (rangeMul ?? 1),
+      ammo: d.ammo * (ammoMul ?? 1),
+      charge: d.charge * (chargeMul ?? 1),
+    };
+    PERKS.set(key, (k = rating(gifted) / rating(d)));
+  }
+  return k;
+}
+
 /** Rough strength of each side including terrain, used for the odds bar and auto-resolve. */
 export function odds(setup: BattleSetup): [number, number] {
   const pow = (i: 0 | 1): number => {
     const sd = setup.sides[i];
     let p = sd.units.reduce((n, u) => {
       const d = UNITS[u.type];
-      return n + d.power * (u.men / d.men) * (1 + u.xp * 0.05) * carriedPower(u.type, u);
+      return (
+        n + d.power * (u.men / d.men) * (1 + u.xp * 0.05) * carriedPower(u.type, u) * perk(sd.civ, u.type)
+      );
     }, 0);
     if (sd.general) p = (p + 8) * (1 + sd.general.level * 0.04);
     // The general's own bonus is counted above, so this is only what the situation adds or takes away.
@@ -170,7 +204,7 @@ export function odds(setup: BattleSetup): [number, number] {
     return p * (1 + sd.mods.morale * 0.005) * (sd.mods.armorMul > 1 ? 1.05 : 1);
   };
   let d = pow(1);
-  if (setup.city?.walls) d *= setup.sides[0].units.some((u) => u.type === 'catapults') ? 1.3 : 1.55;
+  if (setup.city?.walls) d *= WALLS[hasEngines(setup.sides[0].units) ? 'breached' : 'whole'];
   else if (setup.city) d *= 1.1;
   else d *= (setup.hills ? 1.15 : 1) * (setup.forest ? 1.08 : 1);
   return [pow(0), d];
