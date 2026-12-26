@@ -3,6 +3,7 @@ import { SQ3 } from '../core/hex';
 import { clamp, fbm, makeNoise, smooth } from '../core/noise';
 import { starter } from '../data/rosters';
 import { TERRAIN, type ImprovementId, type ResourceId } from '../data/terrain';
+import { UNITS } from '../data/units';
 import { FigureBatch } from '../gfx/figures';
 import { detailTexture, disposeScene, GeoBuilder, rayGround } from '../gfx/geo';
 import { CameraRig } from '../gfx/rig';
@@ -26,6 +27,10 @@ import { shipIcon } from './ui/sea';
 
 const STEP = 0.15;
 const FIG = 0.19;
+/** Elephants, chariots and national siege engines, which would otherwise stand on their neighbours' toes. */
+const BIG_FIG = 0.13;
+const figScale = (type: string): number =>
+  (UNITS[type]?.girth ?? 0) > 1.2 || UNITS[type]?.look?.engine ? BIG_FIG : FIG;
 
 interface Mover {
   x: number;
@@ -985,7 +990,20 @@ export class CampaignView {
         used.set(t, i + 1);
         const x = m.x + lx * cos + lz * sin + off,
           z = m.z - lx * sin + lz * cos + off;
-        b.set(i, x, this.top(x, z), z, m.yaw, FIG, m.phase + lx, m.walk * 0.9, 1, 0, 0, lx > 0 ? 0.5 : -0.5);
+        b.set(
+          i,
+          x,
+          this.top(x, z),
+          z,
+          m.yaw,
+          figScale(t),
+          m.phase + lx,
+          m.walk * 0.9,
+          1,
+          0,
+          0,
+          lx > 0 ? 0.5 : -0.5,
+        );
         b.tint(i, civOf(s, a.owner).color);
       }
     }
