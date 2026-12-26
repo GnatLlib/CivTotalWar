@@ -72,7 +72,7 @@ const ICONS: Record<Gear['kind'], string> = {
   mount: 'cavalry',
   training: 'flag',
 };
-/** Bows and engines are weapons too, but nothing like a sword. */
-const SHOOTERS: Partial<Record<UnitClass, string>> = { missile: 'missile', siege: 'siege' };
+/** Spears, bows and engines are weapons too, but nothing like a sword. */
+const ARMS: Partial<Record<UnitClass, string>> = { spear: 'spear', missile: 'missile', siege: 'siege' };
 export const iconOf = (g: Gear | Banner): string =>
-  !('kind' in g) ? 'flag' : (g.kind === 'weapon' && SHOOTERS[g.cls[0]]) || ICONS[g.kind];
+  !('kind' in g) ? 'flag' : (g.kind === 'weapon' && ARMS[g.cls[0]]) || ICONS[g.kind];

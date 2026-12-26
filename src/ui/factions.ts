@@ -70,7 +70,7 @@ export function factionOverview(): void {
   const tabs = CIVS.map((c) =>
     h(
       'button.fo-tab',
-      { style: colours(c), onclick: () => pick(c) },
+      { style: colours(c), onclick: () => pickNation(c) },
       h('i.crest', { html: icon('shield') }),
       h('b', {}, c.name),
     ),
@@ -81,7 +81,7 @@ export function factionOverview(): void {
     b.setAttribute('aria-pressed', String(on));
   };
 
-  function pick(c: CivDef): void {
+  function pickNation(c: CivDef): void {
     audio.play('click');
     if (c === civ) return;
     civ = c;
@@ -137,8 +137,8 @@ export function factionOverview(): void {
         h(
           'div.fo-words',
           {},
-          h('div', {}, h('h4', {}, 'At war'), h('p.fo-about', {}, book.about)),
-          h('div', {}, h('h4', {}, 'At home'), h('p.fo-about', {}, civ.about)),
+          h('div', {}, h('h4', {}, 'How it fights'), h('p.fo-about', {}, book.about)),
+          h('div', {}, h('h4', {}, 'What sets it apart'), h('p.fo-about', {}, civ.about)),
         ),
         h(
           'div.fo-traits',
@@ -215,7 +215,7 @@ export function factionOverview(): void {
       lines: unitLines,
       items: units,
       face: unitFace,
-      pick: choose,
+      pick,
     });
     return [tree.el];
   }
@@ -226,7 +226,7 @@ export function factionOverview(): void {
       lines: [...gearLines, { id: 'banners', name: 'Banners' }],
       items: [...gear, ...banners.map((b) => ({ ...b, line: 'banners' }))],
       face: gearFace,
-      pick: choose,
+      pick,
     });
     tree.el.append(
       h(
@@ -244,6 +244,12 @@ export function factionOverview(): void {
   const firstOf = (v: View): string | null =>
     ARMY_BOOKS[civ.id][v === 'gear' ? 'gear' : 'units'][0]?.id ?? null;
 
+  function pick(id: string): void {
+    audio.play('click');
+    choose(id);
+    // The details may have opened over it.
+    page.querySelector('.at-node.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   /** Shows a node's details. Null closes them. */
   function choose(id: string | null): void {
     if (id !== chosen) trail = [];
@@ -427,10 +433,10 @@ export function factionOverview(): void {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (tree?.key(e.key)) return e.preventDefault();
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (step) {
+    if (step && !side.contains(document.activeElement)) {
       const i = (CIVS.indexOf(civ) + step + CIVS.length) % CIVS.length,
         onTab = tabs.includes(document.activeElement as HTMLButtonElement);
-      pick(CIVS[i]);
+      pickNation(CIVS[i]);
       if (onTab || !page.closest('.modal')!.contains(document.activeElement)) tabs[i].focus();
     } else {
       const box = side.contains(document.activeElement) ? side : (tree?.el ?? page),

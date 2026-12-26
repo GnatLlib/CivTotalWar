@@ -103,7 +103,7 @@
   box-shadow: 0 0 0 1px var(--brass);
 }
 .at-node .fo-pic {
-  width: 48px;
+  width: 42px;
   height: 52px;
   font-size: 22px;
 }
@@ -113,6 +113,7 @@
 }
 .at-node b {
   display: block;
+  overflow-wrap: break-word;
   font-size: 14px;
 }
 .at-node > i {

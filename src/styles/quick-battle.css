@@ -190,7 +190,7 @@
 .qb-tile.add b {
   font-size: 14px;
 }
-.qb-tile.add i {
+.qb-tile.add > i {
   padding-right: 3px;
   font: 700 18px/1 var(--body);
   color: var(--brass);
