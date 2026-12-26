@@ -72,7 +72,7 @@ export interface UnitDef {
 }
 
 export const UNIT_BASE = {
-  hp: 20,
+  hp: 50,
   ap: 0.15,
   charge: 6,
   morale: 50,

@@ -98,7 +98,7 @@ export const GEAR: Gear[] = [
     kind: 'ammunition',
     desc: 'Cut to fly true, and slow to make.',
     cls: ['siege'],
-    add: { ammo: -6 },
+    add: { ammo: -12 },
     mul: { scatter: 0.82 },
     power: 0.09,
   },

@@ -33,9 +33,20 @@ export const DT = 0.05;
 export const ALIVE = 0,
   DEAD = 1,
   FLED = 2;
-const HP_SCALE = 0.8;
+const HP_SCALE = 0.88;
 /** Stretches melee so there is time to manoeuvre. */
 const PACE = 1.4;
+/** Share of the blows that would find a gap which do so in the press of a real fight. */
+const LANDS = 0.78;
+/**
+ * How drawn out fighting is. Everything that wears a regiment down in a fight is measured against this, so that
+ * men who take longer to die do not tire or lose heart any sooner. Marching is not affected.
+ */
+const GRIND = 2.5;
+/** How hard a charge strikes home at first contact. */
+export const SHOCK = 1.8;
+/** Seconds after contact in which a charge still lends weight to each blow. */
+const HEAT = 5 * GRIND;
 const GC = 2.4;
 const GX = Math.ceil(FIELD_W / GC) + 1,
   GZ = Math.ceil(FIELD_D / GC) + 1;
@@ -647,8 +658,8 @@ export class BattleSim {
       u.rallyCd = Math.max(0, u.rallyCd - dt);
       u.flanked = Math.max(0, u.flanked - dt * 0.35);
       u.fired = Math.max(0, u.fired - dt * 0.2);
-      u.recent *= Math.pow(0.9, dt);
-      u.killsRecent *= Math.pow(0.9, dt);
+      u.recent *= Math.pow(0.9, dt / GRIND);
+      u.killsRecent *= Math.pow(0.9, dt / GRIND);
 
       const g = this.units.find((o) => o.general && o.side === u.side);
       const gNear = g && g !== u && g.state === 'ready' && Math.hypot(g.cx - u.cx, g.cz - u.cz) < 55;
@@ -673,7 +684,7 @@ export class BattleSim {
         (lost[u.side] > 0.6 ? 12 : 0);
       if (this.field.wall && u.side === 1) m += 6;
       const diff = m - u.morale;
-      u.morale += clamp(diff, -4.5 * dt, 3 * dt);
+      u.morale += clamp(diff, (-4.5 / GRIND) * dt, 3 * dt);
       u.morale = clamp(u.morale, -20, 120);
 
       if (u.state === 'ready') {
@@ -698,7 +709,7 @@ export class BattleSim {
       // Rest or tire
       const work =
         u.melee > 0
-          ? 0.0045
+          ? 0.0045 / GRIND
           : u.moving && u.run
             ? u.def.cls === 'cavalry'
               ? 0.0035
@@ -1256,7 +1267,7 @@ export class BattleSim {
       mods = this.setup.sides[u.side].mods,
       d = u.def,
       ed = e.def;
-    const heat = u.impactT < 5 ? (1 - u.impactT / 5) * d.charge * mods.chargeMul : 0;
+    const heat = u.impactT < HEAT ? (1 - u.impactT / HEAT) * d.charge * mods.chargeMul : 0;
     const cavT = ed.cls === 'cavalry';
     let a =
       d.atk +
@@ -1281,7 +1292,7 @@ export class BattleSim {
       e.flanked = Math.min(1.4, e.flanked + 1.1 / (e.men0 * e.bulk));
     else if (this.unitAspect(e, this.px[i], this.pz[i]) === 1 && asp > 0)
       e.flanked = Math.min(0.7, e.flanked + 0.5 / (e.men0 * e.bulk));
-    if (this.rng.next() > clamp(0.105 + (a - def) * 0.004, 0.025, 0.42)) return;
+    if (this.rng.next() > LANDS * clamp(0.105 + (a - def) * 0.004, 0.025, 0.42)) return;
     this.damage(
       t,
       (d.dmg + heat * 0.12 + (cavT ? d.vsCav * 0.35 * spearFear(ed) : 0)) * this.rng.range(0.45, 1.95),
@@ -1298,9 +1309,9 @@ export class BattleSim {
       mods = this.setup.sides[u.side].mods;
     const front = e.state === 'ready' && this.aspect(i, t) === 0;
     const braced = front && stopsHorse(e.def) && !e.moving;
-    const force = u.def.charge * mods.chargeMul;
+    const force = u.def.charge * mods.chargeMul * SHOCK;
     if (braced) {
-      const hit = e.def.dmg + e.def.vsCav * 1.15 * spearFear(u.def);
+      const hit = (e.def.dmg + e.def.vsCav * 1.15 * spearFear(u.def)) * SHOCK;
       this.damage(i, hit * this.rng.range(0.7, 1.3), 0.45, e);
       if (isElephant(u.def)) {
         this.plough[i] = driveTime(u, true, true);
@@ -1481,7 +1492,7 @@ export class BattleSim {
           d = Math.max(0, dist - extraGirth(e.def));
         if (d > blast) return;
         e.fired = Math.min(1.5, e.fired + 0.25);
-        if (!this.rng.chance(0.75 - d * 0.18 * (BLAST / blast))) return;
+        if (!this.rng.chance(0.5 - d * 0.12 * (BLAST / blast))) return;
         if (e.bulk > 1) {
           this.damage(j, def.mdmg * this.rng.range(0.6, 1.3), def.ap, by);
           return;
@@ -1510,7 +1521,7 @@ export class BattleSim {
       dz = s.z0[k] - z,
       l = Math.hypot(dx, dz) || 1;
     const front = (Math.sin(this.yaw[best]) * dx + Math.cos(this.yaw[best]) * dz) / l > 0.2;
-    let p = 0.78;
+    let p = 0.86;
     if (front && e.def.cls !== 'missile' && e.def.cls !== 'cavalry') p -= 0.12 + e.def.def * 0.004;
     if (e.formation === 'wall' && front) p -= 0.28;
     if (this.field.inWood(x, z)) p *= 0.55;
@@ -1627,7 +1638,7 @@ export class BattleSim {
   private checkEnd(): void {
     const a = this.ready(0),
       b = this.ready(1);
-    if (this.time > 1500) {
+    if (this.time > 3000) {
       this.finish(1);
       return;
     }

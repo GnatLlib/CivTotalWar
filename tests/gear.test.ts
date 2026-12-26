@@ -214,7 +214,7 @@ describe('banners', () => {
       sim.teleport(sim.units[0], 0, 15, Math.PI);
       sim.teleport(sim.units[1], 30, 15, Math.PI);
       sim.teleport(sim.units[2], 0, -15, 0);
-      for (let i = 0; i < 100; i++) sim.step();
+      for (let i = 0; i < 240; i++) sim.step();
       return sim.units.map((u) => u.morale);
     };
     const none = settle(),

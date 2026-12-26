@@ -42,33 +42,38 @@ export function run(s: BattleSetup, limit = 1500): BattleSim {
 export function duel(
   a: string,
   b: string,
-  o: { behind?: boolean; seed?: number; run?: boolean } = {},
+  o: { behind?: boolean; seed?: number; run?: boolean; from?: number } = {},
 ): { sim: BattleSim; win: boolean; t: number; left: [number, number] } {
   const sim = new BattleSim(setup(side([a]), side([b]), { seed: o.seed ?? 1 }));
   sim.field.h.fill(0);
   sim.field.wood.fill(0);
   const [u, v] = sim.units;
-  sim.teleport(u, 0, 45, Math.PI);
+  sim.teleport(u, 0, o.from ?? 45, Math.PI);
   sim.teleport(v, 0, 0, o.behind ? Math.PI : 0);
   sim.start();
   sim.orderAttack(u, v, true);
   if (o.behind) v.guard = true;
-  while (sim.phase !== 'over' && sim.time < 400) {
+  while (sim.phase !== 'over' && sim.time < 1000) {
     sim.step();
     sim.events.length = 0;
   }
   return { sim, win: sim.winner === 0, t: sim.time, left: [u.alive, v.alive] };
 }
-export const rate = (a: string, b: string, o = {}): { w: number; t: number; l: number[] } => {
+/** `hurt` is the health side 0 lost, counted in whole men, so that wounds show as well as deaths. */
+export const rate = (a: string, b: string, o = {}): { w: number; t: number; l: number[]; hurt: number } => {
   let w = 0,
-    t = 0;
+    t = 0,
+    hurt = 0;
   const l = [0, 0];
   for (let s = 1; s <= 6; s++) {
-    const d = duel(a, b, { ...o, seed: s * 31 });
+    const d = duel(a, b, { ...o, seed: s * 31 }),
+      u = d.sim.units[0],
+      whole = Math.max(...d.sim.hp.slice(u.start, u.start + u.count));
+    for (let i = u.start; i < u.start + u.count; i++) hurt += (1 - Math.max(0, d.sim.hp[i]) / whole) / 6;
     w += d.win ? 1 : 0;
     t += d.t / 6;
     l[0] += d.left[0] / 6;
     l[1] += d.left[1] / 6;
   }
-  return { w: w / 6, t: Math.round(t), l: l.map(Math.round) };
+  return { w: w / 6, t: Math.round(t), l: l.map(Math.round), hurt };
 };

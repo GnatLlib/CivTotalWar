@@ -2,7 +2,7 @@
 
 import { TRAIT } from '../data/traits';
 import { extraGirth, isElephant } from './kinds';
-import { ALIVE, type BattleSim, type BUnit } from './sim';
+import { ALIVE, SHOCK, type BattleSim, type BUnit } from './sim';
 
 export const BEAST = {
   /** Metres in front of the body within which men go down. */
@@ -29,7 +29,7 @@ export function overrun(sim: BattleSim, i: number, u: BUnit, dx: number, dz: num
   const { px, pz, rng } = sim,
     x = px[i],
     z = pz[i],
-    force = u.def.charge * sim.setup.sides[u.side].mods.chargeMul * BEAST.crush[kindOf(u)];
+    force = u.def.charge * sim.setup.sides[u.side].mods.chargeMul * SHOCK * BEAST.crush[kindOf(u)];
   sim.around(x, z, u.def.girth! + BEAST.sweep, (j) => {
     const e = sim.units[sim.unit[j]];
     if (e.side === u.side || e.def.cls === 'cavalry' || e.def.cls === 'siege') return;

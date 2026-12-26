@@ -99,8 +99,8 @@ const LOOK = {
     ...r,
   }),
   RIDER = { cls: 'cavalry', atk: 28, def: 22, armor: 15, charge: 24, morale: 54 } as const,
-  BOW = { range: 95, ammo: 22, reload: 5.4, mdmg: 8, scatter: 4 },
-  DART = { range: 48, ammo: 6, reload: 4, mdmg: 14, scatter: 3.6 };
+  BOW = { range: 95, ammo: 44, reload: 5.4, mdmg: 8, scatter: 4 },
+  DART = { range: 48, ammo: 12, reload: 4, mdmg: 14, scatter: 3.6 };
 const SAMPLES = book({
   civ: 'try',
   about: '',
@@ -135,8 +135,8 @@ const SAMPLES = book({
     }),
     row('horsebows', { ...RIDER, ...BOW, look: { ...LOOK, mount: 'horse', weapon: 'bow' }, charge: 12 }),
     row('peltasts', { ...DART, look: { ...LOOK, weapon: 'javelin' }, atk: 27, def: 24, armor: 10 }),
-    row('pila', { ...DART, range: 32, ammo: 2, mdmg: 16, ap: 0.3 }),
-    row('legion', { ...DART, range: 32, ammo: 2, mdmg: 16, ap: 0.3, traits: ['volley'] }),
+    row('pila', { ...DART, range: 32, ammo: 4, mdmg: 16, ap: 0.3 }),
+    row('legion', { ...DART, range: 32, ammo: 4, mdmg: 16, ap: 0.3, traits: ['volley'] }),
   ],
 }).units;
 for (const d of SAMPLES) UNITS[d.id] = d;
@@ -175,7 +175,7 @@ function campaignMargin(
     });
     const ais = [new BattleAI(sim, 0), new BattleAI(sim, 1)];
     sim.start();
-    while (sim.phase !== 'over' && sim.time < 600) {
+    while (sim.phase !== 'over' && sim.time < 900) {
       if (sim.tick % 20 === 0) for (const x of ais) x.update();
       sim.step();
       sim.events.length = 0;
@@ -204,7 +204,7 @@ if (cmd === 'worth') {
     return [foe, Math.round((UNITS[foe].men * r) / rating(UNITS[foe]))];
   };
   // How the outcome answers to a known difference in strength.
-  const slope = (margin('swordsmen', 120, 24) - margin('swordsmen', 53, 24)) / Math.log(120 / 53);
+  const slope = (margin('swordsmen', 120, 6) - margin('swordsmen', 53, 6)) / Math.log(120 / 53);
   if (!shard) console.error(`slope ${slope.toFixed(2)}`);
   all.forEach((d, i) => {
     if (i % shards !== shard) return;
@@ -400,7 +400,7 @@ if (cmd === 'fit') {
       v('arm-25', 'swordsmen', { armor: S.armor - 25 }),
       v('dmg+3', 'swordsmen', { dmg: S.dmg + 3 }),
       v('ap+.35', 'swordsmen', { ap: S.ap + 0.35 }),
-      v('hp+8', 'swordsmen', { hp: S.hp + 8 }),
+      v('hp+20', 'swordsmen', { hp: S.hp + 20 }),
       v('mor+18', 'swordsmen', { morale: S.morale + 18 }),
       v('mor-14', 'swordsmen', { morale: S.morale - 14 }),
       v('chg+14', 'swordsmen', { charge: S.charge + 14 }),
@@ -414,7 +414,7 @@ if (cmd === 'fit') {
       v('horse arm+30', 'horsemen', { armor: 45 }),
       v('elephants', 'horsemen', {
         men: 10,
-        hp: 260,
+        hp: 650,
         atk: 36,
         def: 20,
         armor: 30,
@@ -431,7 +431,7 @@ if (cmd === 'fit') {
       }),
       v('chariots', 'horsemen', {
         men: 16,
-        hp: 110,
+        hp: 275,
         atk: 32,
         def: 22,
         armor: 20,

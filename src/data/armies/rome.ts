@@ -6,7 +6,7 @@ const SKIN = 0xc99a74,
   BLEACHED = 0xe9e1cd,
   BREECHES = 0x5b4636;
 /** Heavy javelins, thrown once or twice before the swords come out. */
-const PILA = { range: 30, ammo: 2, reload: 3, mdmg: 12.5, scatter: 4 };
+const PILA = { range: 30, ammo: 4, reload: 3, mdmg: 12.5, scatter: 4 };
 /** Small engines stand closer than big ones, all in one row. */
 const SMALL_ENGINES = { files: 6, spacing: 4.2 };
 
@@ -266,7 +266,7 @@ export const ROME = book({
         legs: BREECHES,
       },
       range: 42,
-      ammo: 5,
+      ammo: 10,
       reload: 3,
       mdmg: 12,
       scatter: 3.6,
@@ -567,7 +567,7 @@ export const ROME = book({
       },
       range: 115,
       mdmg: 9,
-      ammo: 28,
+      ammo: 56,
       reload: 5,
       scatter: 3.1,
       atk: 26,
@@ -625,7 +625,7 @@ export const ROME = book({
         coat: 0x8a5a33,
       },
       range: 40,
-      ammo: 6,
+      ammo: 12,
       reload: 4.5,
       mdmg: 9.5,
       scatter: 4.2,
@@ -636,7 +636,7 @@ export const ROME = book({
       charge: 12,
       morale: 46,
       run: 11.5,
-      hp: 43,
+      hp: 108,
       desc: 'Mounted scouts with a few javelins each. Made to look and to chase, not to charge.',
     },
     {
@@ -665,7 +665,7 @@ export const ROME = book({
       dmg: 8,
       charge: 24,
       morale: 56,
-      hp: 47,
+      hp: 118,
       desc: 'Sons of rich families on their own horses. They charge bravely and seldom stay for the rest.',
     },
     {
@@ -697,7 +697,7 @@ export const ROME = book({
       charge: 20,
       morale: 66,
       vsCav: 14,
-      hp: 48,
+      hp: 120,
       desc: 'Picked allied horsemen who hunt other riders. A match for most cavalry, no danger to a firm line.',
     },
     {
@@ -721,7 +721,7 @@ export const ROME = book({
         coat: 0xb9a184,
       },
       range: 80,
-      ammo: 18,
+      ammo: 36,
       reload: 5.5,
       mdmg: 9,
       scatter: 4.2,
@@ -732,7 +732,7 @@ export const ROME = book({
       charge: 14,
       morale: 58,
       traits: ['parthian'],
-      hp: 52,
+      hp: 130,
       desc: 'Horse archers copied from the enemies of Rome. They wear an army down but win no melee.',
     },
     {
@@ -756,7 +756,7 @@ export const ROME = book({
         coat: 0x2c2723,
         barding: 'armour',
       },
-      hp: 54,
+      hp: 135,
       atk: 43,
       def: 38,
       armor: 58,
@@ -1136,7 +1136,7 @@ export const ROME = book({
       lines: ['archers'],
       not: ['venatores', 'cretans', 'sagittarii'],
       mul: { reload: 0.77, mdmg: 1.03 },
-      add: { ammo: 8 },
+      add: { ammo: 16 },
       desc: 'Gears that span a hand-held bolt thrower in half the turns.',
     },
 
@@ -1237,7 +1237,7 @@ export const ROME = book({
       cls: ['siege'],
       from: ['washers'],
       mul: { reload: 0.82, mdmg: 1.02 },
-      add: { ammo: 8 },
+      add: { ammo: 16 },
       desc: 'The crew winds without stopping. More shots, aimed with less care.',
     },
 
@@ -1252,7 +1252,7 @@ export const ROME = book({
       cls: ['infantry', 'missile', 'cavalry'],
       lines: ['legion', 'guard', 'skirmish', 'horse'],
       not: ['accensi', 'horse-sagittarii'],
-      add: { ammo: 1, charge: 2 },
+      add: { ammo: 2, charge: 2 },
       desc: 'One more javelin for every man, carried in the shield hand.',
     },
     {
@@ -1266,7 +1266,7 @@ export const ROME = book({
       cls: ['infantry', 'missile', 'cavalry'],
       lines: ['legion', 'guard', 'skirmish', 'horse'],
       not: ['accensi', 'horse-sagittarii'],
-      add: { ammo: 1, atk: 2, charge: 3 },
+      add: { ammo: 2, atk: 2, charge: 3 },
       desc: 'The shank bends in the shield it hits, and the enemy has to drop it.',
     },
     {
@@ -1280,7 +1280,7 @@ export const ROME = book({
       cls: ['infantry', 'missile', 'cavalry'],
       lines: ['legion', 'guard', 'skirmish', 'horse'],
       not: ['accensi', 'horse-sagittarii'],
-      add: { ammo: 1, atk: 4, charge: 7 },
+      add: { ammo: 2, atk: 4, charge: 7 },
       mul: { mdmg: 1.15 },
       desc: 'A lead ball behind the shank drives it through shield and man.',
     },
@@ -1295,7 +1295,7 @@ export const ROME = book({
       cls: ['infantry', 'missile', 'cavalry'],
       lines: ['legion', 'guard', 'skirmish', 'horse'],
       not: ['accensi', 'horse-sagittarii'],
-      add: { ammo: 3, range: 12, atk: 5, charge: 5 },
+      add: { ammo: 6, range: 12, atk: 5, charge: 5 },
       desc: 'Five darts clipped behind each shield. Lighter than pila, and they fly much further.',
     },
 
@@ -1747,7 +1747,7 @@ export const ROME = book({
       from: ['stakes'],
       cls: ['missile', 'siege'],
       mul: { reload: 0.88, scatter: 0.81 },
-      add: { ammo: 6 },
+      add: { ammo: 12 },
       desc: 'Specialists on lifelong pay. Every man knows his task, and nobody waits for orders.',
     },
   ],
