@@ -1,6 +1,6 @@
 import { clamp } from '../core/noise';
 import { Rng } from '../core/rng';
-import { charge, leadRiders, leadThrowers, shootsFirst } from './ai-shooters';
+import { charge, elusive, leadRiders, leadThrowers, shootsFirst, throwsClose } from './ai-shooters';
 import { FIELD_D, FIELD_W } from './field';
 import { isElephant, stopsHorse } from './kinds';
 import { angleTo, HOME, type BattleSim, type BUnit } from './sim';
@@ -70,7 +70,10 @@ export class BattleAI {
       horse = mine.filter((u) => isHorse(u) && !u.general),
       guns = mine.filter((u) => u.def.cls === 'siege');
     const gen = mine.find((u) => u.general);
-    const gap = (a: BUnit): number => Math.min(...foes.map((f) => sim.gap(a, f)));
+    // Riders who only come to shoot do not mean that the armies have met.
+    const real = foes.filter((f) => !elusive(f)),
+      army = real.length ? real : foes;
+    const gap = (a: BUnit): number => Math.min(...army.map((f) => sim.gap(a, f)));
     // Javelin men run ahead of the line, which does not follow them in.
     const solid = foot.filter((u) => !shootsFirst(u)),
       line = solid.length ? solid : foot;
@@ -138,7 +141,7 @@ export class BattleAI {
           foes,
           claimed,
           (f) =>
-            (isHorse(f) ? (stopsHorse(u.def) ? -8 : f.bulk > 1 ? 10 : 45) : 0) +
+            (isHorse(f) ? (elusive(f) ? 120 : stopsHorse(u.def) ? -8 : f.bulk > 1 ? 10 : 45) : 0) +
             (wall && side === 1 && f.cz > wall.z ? 400 : 0),
         );
         if (t) {
@@ -171,6 +174,10 @@ export class BattleAI {
         .filter((f) => f.def.cls !== 'missile' && f.def.cls !== 'siege')
         .sort((a, b) => sim.gap(u, a) - sim.gap(u, b))[0];
       const nd = near ? sim.gap(u, near) : 999;
+      if (!wall && throwsClose(u)) {
+        leadThrowers(sim, u, foes, foot, claimed, this.committed || (side === 0 && lineDist < 115));
+        continue;
+      }
       const covered = !wall || side === 0 || (near && near.cz < wall.z);
       if (u.ammo <= 0) {
         // Out of arrows: join in only when the line is already winning.
@@ -189,7 +196,7 @@ export class BattleAI {
         d = gap(u);
       if (side === 0 || this.committed) {
         if (d > range && u.order.type === 'idle') {
-          const f = foes.slice().sort((a, b) => sim.gap(u, a) - sim.gap(u, b))[0],
+          const f = army.slice().sort((a, b) => sim.gap(u, a) - sim.gap(u, b))[0],
             k = (d - range + 4) / d;
           let z = u.cz + (f.cz - u.cz) * k;
           if (wall && side === 0) z = Math.max(z, wall.z + 48);

@@ -1,14 +1,21 @@
-/** How the AI leads regiments that both shoot and fight: javelin men on foot and riders with missiles. */
+/** How the AI leads regiments that both shoot and fight, and all who throw from close by. */
 
 import { melee } from '../data/rating';
 import { FIELD_D } from './field';
-import { fightsHand, hasHorses, stopsHorse } from './kinds';
+import { fightsHand, hasHorses, isElephant, stopsHorse } from './kinds';
 import { HOME, type BattleSim, type BUnit } from './sim';
 import { has } from './traits';
 
 /** A regiment that shoots first and can fight afterwards. Volley troops throw as they charge, so they are plain foot. */
 export const shootsFirst = (u: BUnit): boolean =>
   fightsHand(u.def) && u.def.range > 0 && u.ammo > 0 && !has(u, 'volley');
+
+/** Javelin men and the like: they have to come so near that the enemy can catch them. */
+const CLOSE = 70;
+export const throwsClose = (u: BUnit): boolean =>
+  u.def.cls === 'missile' && u.ammo > 0 && u.def.range < CLOSE;
+/** Riders nobody on foot will ever catch. */
+export const elusive = (u: BUnit): boolean => u.def.cls === 'cavalry' && shootsFirst(u) && !isElephant(u.def);
 
 const worths = new WeakMap<BUnit['def'], number>();
 /** What the men still standing are worth hand to hand. */
@@ -31,7 +38,7 @@ function mark(sim: BattleSim, u: BUnit, foes: BUnit[], claimed: Map<number, numb
     const v =
       sim.gap(u, f) +
       (claimed.get(f.id) ?? 0) * 22 +
-      (f.melee > 0 ? 60 : 0) +
+      (f.melee > 0 ? (sim.range(u) < CLOSE ? 25 : 60) : 0) +
       (f.def.cls === 'cavalry' && f.bulk === 1 ? 35 : 0) +
       // Archers on foot win a shooting match against riders.
       (f.def.cls === 'missile' && u.def.cls === 'cavalry' ? 30 : 0) -
@@ -56,7 +63,10 @@ export function charge(sim: BattleSim, u: BUnit, t: BUnit): void {
   sim.orderAttack(u, t, true);
 }
 
-/** Javelin men: throw from in front of the line, slip back behind it, and close when they are the stronger. */
+/**
+ * Foot that shoots before it fights, and javelin men: they shoot from in front of the line, and those quick enough
+ * slip back behind it when the enemy comes on. The rest meet him, spears standing still.
+ */
 export function leadThrowers(
   sim: BattleSim,
   u: BUnit,
@@ -65,13 +75,17 @@ export function leadThrowers(
   claimed: Map<number, number>,
   advance: boolean,
 ): void {
-  if (u.melee > 0 || (u.order.type === 'move' && u.run)) return;
+  if (u.order.type === 'move' && u.run) return;
+  if (u.melee > 0 && fightsHand(u.def)) return;
   const near = nearest(sim, u, foes.filter(fights));
-  if (near && near.melee <= 0 && sim.gap(u, near) < 30) {
-    const support = line.some((o) => o !== u && !shootsFirst(o) && sim.gap(u, o) < 90);
-    if (worth(u) > 1.25 * worth(near) || near.def.cls === 'cavalry' || !support || Math.abs(u.cz) > 125)
-      charge(sim, u, near);
-    else {
+  // Even an enemy busy with somebody else is no company for men with javelins.
+  const busy = near && near.melee > 0 && sim.gap(u, near) - u.radius - near.radius > 8;
+  if (near && !busy && sim.gap(u, near) < 34) {
+    const support = line.some((o) => o !== u && !shootsFirst(o) && sim.gap(u, o) < 90),
+      strong = fightsHand(u.def) && worth(u) > 1.25 * worth(near);
+    if (strong || near.def.run >= u.def.run || !support || Math.abs(u.cz) > 125) {
+      if (u.def.cls !== 'spear' && fightsHand(u.def)) charge(sim, u, near);
+    } else {
       const back = u.side === 0 ? 42 : -42,
         z = Math.min(FIELD_D / 2 - 14, Math.max(14 - FIELD_D / 2, u.cz + back));
       sim.orderMove(u, u.cx + (u.cx - near.cx) * 0.4, z, HOME[u.side], undefined, true);
@@ -109,6 +123,14 @@ export function leadRiders(
     return null;
   }
   if (u.retreat || (u.order.type === 'move' && u.run)) return null;
+  // With javelins there is no harassing an army whose archers have nothing better to shoot at.
+  if (
+    !joined &&
+    sim.range(u) < CLOSE &&
+    foes.some((f) => f.def.range >= CLOSE && f.ammo > 0 && f.def.cls !== 'siege') &&
+    !foes.some((f) => sim.gap(u, f) < 60)
+  )
+    return null;
   let prey: BUnit | null = null,
     pd = 85;
   for (const f of foes) {
