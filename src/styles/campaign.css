@@ -456,6 +456,9 @@
 }
 .sidepanel .ucard .carried {
   margin-top: 1px;
+  /* Two pieces and a banner fit side by side. */
+  gap: 1px;
+  font-size: 11px;
 }
 .tooltip .sub {
   font-size: 13px;
