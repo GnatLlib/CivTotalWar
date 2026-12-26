@@ -73,10 +73,11 @@ export function openArmoury(ui: CampaignUi, a: Army): void {
 
   /** Runs an order, and says what came of it. */
   function commit(done: boolean, text: string): void {
-    if (!done) return;
-    audio.play('coin');
-    said.textContent = text;
-    ui.refresh();
+    if (done) {
+      audio.play('coin');
+      said.textContent = text;
+      ui.refresh();
+    }
     draw();
   }
   /** `data-k` names a control, so the focus can return to it after a redraw. */

@@ -133,16 +133,16 @@ tr.dead {
   position: relative;
   margin: 0 auto;
 }
-.tree svg {
+.tree > div > svg {
   position: absolute;
   inset: 0;
 }
-.tree path {
+.tree > div > svg path {
   fill: none;
   stroke: var(--line);
   stroke-width: 2;
 }
-.tree path.on {
+.tree > div > svg path.on {
   stroke: var(--patina);
 }
 button.tech {
@@ -158,7 +158,7 @@ button.tech {
 button.tech b {
   font: 400 17px/1.1 var(--display);
 }
-button.tech span {
+button.tech > span {
   font-size: 13.5px;
   line-height: 1.2;
   color: var(--dim);
@@ -176,6 +176,7 @@ button.tech .tech-army {
   margin: 0;
   font-size: 13px;
   color: var(--gold);
+  white-space: nowrap;
 }
 button.tech .tech-army .ic {
   margin-right: 2px;
@@ -193,6 +194,7 @@ button.tech .tech-army .ic {
   font-weight: 500;
 }
 .tech-list small {
+  display: block;
   color: var(--dim);
 }
 button.tech.done {

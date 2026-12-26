@@ -2,7 +2,7 @@
 
 import { audio } from '../../audio';
 import { unlocks } from '../../data/rosters';
-import { TECH, TECHS } from '../../data/techs';
+import { TECH, TECHS, type TechDef } from '../../data/techs';
 import { h } from '../../ui/dom';
 import { modal } from '../../ui/modal';
 import { effects, iconOf } from '../../ui/gear-facts';
@@ -35,7 +35,12 @@ function unlockTip(name: string, effect: string, { units, gear, banners }: Unloc
           {},
           h('b.sub', {}, title),
           ...rows.map(([ic, n, what]) =>
-            h('div', {}, h('span', { html: ic }), h('b', {}, n), what ? h('small', {}, what) : null),
+            h(
+              'div',
+              {},
+              h('span', { html: ic }),
+              h('div', {}, h('b', {}, n), what ? h('small', {}, what) : null),
+            ),
           ),
         )
       : null;
@@ -66,19 +71,26 @@ function unlockTip(name: string, effect: string, { units, gear, banners }: Unloc
 export function techTree(ui: CampaignUi): void {
   const me = ui.me,
     sci = Math.max(0.1, factionReport(ui.s, 0).sci);
-  const W = 164,
+  // Where the tree does not fit across the window it grows downwards instead, so nobody scrolls sideways.
+  const room = window.innerWidth - 70,
+    tall = room < 1210,
+    COLS = tall ? 4 : 7,
+    GX = tall ? 18 : 16,
+    GY = tall ? 24 : 14,
+    W = Math.min(164, Math.floor((room - (tall ? 16 : 0) - (COLS - 1) * GX) / COLS)),
     H = 94,
-    GX = 26,
-    X = (t: number): number => t * (W + GX),
-    Y = (r: number): number => r * (H + 14);
+    X = (t: TechDef): number => (tall ? t.row : t.tier) * (W + GX),
+    Y = (t: TechDef): number => (tall ? t.tier : t.row) * (H + GY),
+    width = COLS * (W + GX) - GX,
+    height = (tall ? 7 : 4) * (H + GY) - GY;
   const lines = TECHS.flatMap((t) =>
     t.req.map((q) => {
       const a = TECH[q],
-        x1 = X(a.tier) + W,
-        y1 = Y(a.row) + H / 2,
-        x2 = X(t.tier),
-        y2 = Y(t.row) + H / 2;
-      return `<path d="M${x1} ${y1}C${x1 + 20} ${y1} ${x2 - 20} ${y2} ${x2} ${y2}" class="${me.techs.includes(q) ? 'on' : ''}"/>`;
+        [x1, y1, x2, y2] = tall
+          ? [X(a) + W / 2, Y(a) + H, X(t) + W / 2, Y(t)]
+          : [X(a) + W, Y(a) + H / 2, X(t), Y(t) + H / 2],
+        bend = tall ? `${x1} ${y1 + 16} ${x2} ${y2 - 16}` : `${x1 + 20} ${y1} ${x2 - 20} ${y2}`;
+      return `<path d="M${x1} ${y1}C${bend} ${x2} ${y2}" class="${me.techs.includes(q) ? 'on' : ''}"/>`;
     }),
   ).join('');
   const close = modal({
@@ -88,8 +100,8 @@ export function techTree(ui: CampaignUi): void {
     body: [
       h(
         'div.tree',
-        { style: `width:${X(6) + W}px;height:${Y(3) + H}px` },
-        h('div', { html: `<svg width="${X(6) + W}" height="${Y(3) + H}">${lines}</svg>` }),
+        { style: `width:${width}px;height:${height}px` },
+        h('div', { html: `<svg width="${width}" height="${height}">${lines}</svg>` }),
         ...TECHS.map((t) => {
           const done = me.techs.includes(t.id),
             can = canResearch(me, t.id),
@@ -101,7 +113,7 @@ export function techTree(ui: CampaignUi): void {
               class: `${done ? 'done' : can ? 'can' : 'locked'}${me.research === t.id ? ' now' : ''}`,
               // Not `disabled`, which would also keep the pointer and the keyboard from its tooltip.
               'aria-disabled': can ? undefined : 'true',
-              style: `left:${X(t.tier)}px;top:${Y(t.row)}px;width:${W}px;height:${H}px`,
+              style: `left:${X(t)}px;top:${Y(t)}px;width:${W}px;height:${H}px`,
               onclick: () => {
                 if (!can) return;
                 setResearch(me, t.id);
@@ -119,7 +131,11 @@ export function techTree(ui: CampaignUi): void {
                 ? 'Known'
                 : can
                   ? `${Math.max(1, Math.ceil((t.cost - p) / sci))} turns`
-                  : `${t.cost} science`,
+                  : h('span', {
+                      role: 'img',
+                      'aria-label': `${t.cost} science`,
+                      html: `${t.cost} ${icon('sci')}`,
+                    }),
               counts(army),
             ),
           );

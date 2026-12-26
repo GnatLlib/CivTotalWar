@@ -451,7 +451,7 @@
     0 0 0 2px #ffe9a8,
     0 2px 6px #0007;
 }
-.sidepanel .ucard:has(.carried) {
+.sidepanel .cards:has(.carried) .ucard {
   height: 82px;
 }
 .sidepanel .ucard .carried {

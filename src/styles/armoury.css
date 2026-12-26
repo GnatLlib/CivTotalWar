@@ -25,6 +25,7 @@
 .modal.armoury {
   width: min(1040px, 100%);
   height: min(760px, 100%);
+  background: var(--ink);
 }
 .armoury .body {
   flex: 1;
@@ -53,6 +54,8 @@
 .ar-detail {
   display: grid;
   align-content: start;
+  /* Rows never shrink to fit: the column scrolls instead. */
+  grid-auto-rows: max-content;
   min-height: 0;
   overflow-y: auto;
   /* Room for the focus ring, which the scrolling box would cut off. */
@@ -64,6 +67,14 @@
 .ar-detail {
   gap: 13px;
   padding-right: 10px;
+  /* Tabs of different length must not shift the page. */
+  scrollbar-gutter: stable;
+}
+.ar-detail .seg button:focus-visible {
+  outline-offset: -3px;
+}
+.ar-opts:empty {
+  display: none;
 }
 .ar-reg {
   display: grid;
