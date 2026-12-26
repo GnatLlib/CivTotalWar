@@ -22,6 +22,7 @@ import {
   knows,
   lacksBuilding,
   unitCost,
+  withGear,
   type Offer,
 } from '../rules';
 import type { Army, City, Faction, GameState, Regiment } from '../types';
@@ -123,8 +124,7 @@ export function carriedBy(type: string, c: Carried): (Gear | Banner)[] {
 /** The figures the regiment would have with this piece, in place of any other of its kind. */
 export function withPiece(r: Regiment, g: Gear | Banner): UnitDef {
   if (!('kind' in g)) return equipped(r.type, { equipment: r.equipment, banner: g.id });
-  const rest = gearOf(r.type, r.equipment).filter((x) => x.kind !== g.kind);
-  return equipped(r.type, { equipment: [...rest.map((x) => x.id), g.id], banner: r.banner });
+  return equipped(r.type, { equipment: withGear(r, g), banner: r.banner });
 }
 /** What retraining into this type would leave behind, because the new regiment has no use for it. */
 export function leftBehind(r: Regiment, type: string): (Gear | Banner)[] {
