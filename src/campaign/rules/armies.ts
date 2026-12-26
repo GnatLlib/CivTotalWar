@@ -67,16 +67,24 @@ export const removeArmy = (s: GameState, a: Army): void => {
 export function militia(c: City): number {
   return 2 + Math.floor(c.pop / 3) + (c.buildings.includes('walls') ? 2 : 0);
 }
+/** What walls are worth to defenders, and what is left of that once engines open them. */
+export const WALLS = { whole: 1.55, breached: 1.3 } as const;
 /** Strength an attacker would face at a tile. */
-export function defencePower(s: GameState, tile: number): number {
+export function defencePower(s: GameState, tile: number, engines = false): number {
   const a = armyAt(s, tile),
     c = cityAt(s, tile),
     t = s.tiles[tile];
   let p = a ? armyPower(a) : 0;
-  if (c) p = (p + militia(c) * UNITS.militia.power * c.guard) * (c.buildings.includes('walls') ? 1.55 : 1.15);
+  if (c)
+    p =
+      (p + militia(c) * UNITS.militia.power * c.guard) *
+      (c.buildings.includes('walls') ? WALLS[engines ? 'breached' : 'whole'] : 1.15);
   else p *= (t.hill ? 1.15 : 1) * (t.forest ? 1.08 : 1);
   return p;
 }
+
+export const hasEngines = (regs: { type: string }[]): boolean =>
+  regs.some((r) => UNITS[r.type].cls === 'siege');
 
 /** Split regiments into a new army standing on the same tile. The caller must move it off. */
 export function detach(s: GameState, a: Army, ids: number[]): Army | null {

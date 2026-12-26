@@ -23,7 +23,8 @@ import {
   armyMen,
 } from '../src/campaign/rules';
 import { endTurn } from '../src/campaign/turn';
-import type { GameState } from '../src/campaign/types';
+import type { GameState, Regiment } from '../src/campaign/types';
+import { bannerOf, gearOf } from '../src/data/gear';
 import { UNITS } from '../src/data/units';
 
 const hooks = (s: GameState, count = { n: 0 }): AiHooks => ({
@@ -54,6 +55,7 @@ function check(s: GameState): void {
       for (const r of a.regs) {
         expect(r.men).toBeGreaterThan(0);
         expect(r.men).toBeLessThanOrEqual(UNITS[r.type].men);
+        checkKit(s, a.owner, r);
       }
       const c = cityAt(s, a.tile);
       if (c) expect(c.owner).toBe(a.owner);
@@ -67,6 +69,19 @@ function check(s: GameState): void {
     expect(Number.isFinite(c.food + c.prod)).toBe(true);
   }
   for (const f of s.factions) expect(Number.isFinite(f.gold)).toBe(true);
+}
+
+/** Everyone fields common regiments or their own, and carries only what suits them and has been learned. */
+function checkKit(s: GameState, f: number, r: Regiment): void {
+  const { civ, techs } = s.factions[f],
+    d = UNITS[r.type],
+    gear = gearOf(r.type, r.equipment),
+    flag = bannerOf(r.type, r.banner);
+  if (d.civ) expect(d.civ).toBe(civ);
+  expect(gear.map((g) => g.id)).toEqual(r.equipment ?? []);
+  expect(flag?.id).toBe(r.banner);
+  for (const x of [d, ...gear, ...(flag ? [flag] : [])])
+    if (x.civ && x.tech) expect(techs, `${x.id} on turn ${s.turn}`).toContain(x.tech);
 }
 
 describe('hex grid', () => {
@@ -165,19 +180,31 @@ describe('armies', () => {
 });
 
 describe('full AI campaigns', () => {
+  const start = (seed: number, civ = 'rome', rivals = 5): GameState => {
+    const s = newGame({ civ, rivals, size: 'standard', difficulty: 'normal', seed });
+    s.factions[0].human = false;
+    return s;
+  };
   it('run to a winner without breaking invariants', { timeout: 120000 }, async () => {
-    for (const seed of [11, 222, 3333, 44, 55]) {
-      const s = newGame({ civ: 'rome', rivals: 4, size: 'standard', difficulty: 'normal', seed });
-      s.factions[0].human = false;
+    for (const [seed, civ, rivals] of [
+      [11, 'rome', 4],
+      [222, 'carthage', 5],
+      [3333, 'macedon', 5],
+      [44, 'egypt', 5],
+      [55, 'gaul', 5],
+      [66, 'persia', 5],
+    ] as const) {
+      const s = start(seed, civ, rivals);
       const n = { n: 0 },
         h = hooks(s, n);
-      let t0 = performance.now();
+      const t0 = performance.now();
       while (!s.winner) {
         await aiTurn(s, 0, h);
         await endTurn(s, h);
         check(s);
       }
-      const ms = (performance.now() - t0) / s.turn;
+      const ms = (performance.now() - t0) / s.turn,
+        all = s.armies.filter((a) => a.owner !== s.raiders).flatMap((a) => a.regs);
       console.log(
         `seed ${seed}: ${s.factions[s.winner.faction].civ} by ${s.winner.how} on turn ${s.turn}, ${n.n} battles, ${s.cities.filter((c) => c.capitalOf >= 0 && c.capitalOf !== c.owner).length} capitals taken, ${ms.toFixed(0)}ms/turn | ` +
           s.factions
@@ -190,6 +217,27 @@ describe('full AI campaigns', () => {
       );
       expect(n.n).toBeGreaterThan(5);
       expect(JSON.parse(JSON.stringify(s))).toEqual(s);
+      // Nations use what they have: many kinds of regiment, most of them carrying something.
+      expect(new Set(all.map((r) => r.type)).size).toBeGreaterThan(20);
+      expect(all.filter((r) => r.equipment).length).toBeGreaterThan(all.length / 3);
+      expect(all.some((r) => r.banner)).toBe(true);
     }
   });
+  it(
+    'go the same way from the same seed, saved and loaded in between or not',
+    { timeout: 60000 },
+    async () => {
+      const play = async (s: GameState, turns: number): Promise<GameState> => {
+        const h = hooks(s);
+        for (let i = 0; i < turns && !s.winner; i++) {
+          await aiTurn(s, 0, h);
+          await endTurn(s, h);
+        }
+        return s;
+      };
+      const through = await play(start(77), 70),
+        half = await play(start(77), 35);
+      expect(await play(JSON.parse(JSON.stringify(half)) as GameState, 35)).toEqual(through);
+    },
+  );
 });
