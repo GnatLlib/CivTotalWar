@@ -85,17 +85,16 @@ export function sidesOf(s: GameState, e: Encounter): Sides {
 }
 
 function modsFor(s: GameState, f: number, level: number): SideMods {
-  const fac = s.factions[f];
+  const fac = s.factions[f],
+    bonus = civOf(s, f).bonus;
   return {
     atk: level * GENERAL_ATK,
     armorMul: fac.techs.includes('steel') ? 1.1 : 1,
     morale:
-      (fac.civ === 'macedon' ? 8 : 0) +
-      level * 2 +
-      (!fac.human && f !== s.raiders && s.difficulty === 'hard' ? 4 : 0),
-    chargeMul: fac.civ === 'gaul' ? 1.25 : 1,
-    rangeMul: fac.civ === 'persia' ? 1.15 : 1,
-    ammoMul: fac.civ === 'persia' ? 1.3 : 1,
+      (bonus.morale ?? 0) + level * 2 + (!fac.human && f !== s.raiders && s.difficulty === 'hard' ? 4 : 0),
+    chargeMul: bonus.chargeMul ?? 1,
+    rangeMul: bonus.rangeMul ?? 1,
+    ammoMul: bonus.ammoMul ?? 1,
   };
 }
 

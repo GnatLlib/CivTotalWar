@@ -15,7 +15,7 @@ export function stepCost(s: GameState, tile: number, f: number): number {
   if (t.mountain) return Infinity;
   if (isWater(t)) return canSail(s, f, tile) ? 1 : Infinity;
   if (cityAt(s, tile)) return 1;
-  return 1 + (t.hill ? 1 : 0) + (t.forest && s.factions[f].civ !== 'gaul' ? 1 : 0);
+  return 1 + (t.hill ? 1 : 0) + (t.forest && !civOf(s, f).bonus.forestMarch ? 1 : 0);
 }
 
 interface Occ {

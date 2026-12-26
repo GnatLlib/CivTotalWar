@@ -1,0 +1,374 @@
+/* Faction overview. */
+.modal.factions {
+  width: min(1320px, 100%);
+  /* Dense figures need a plain ground, with no title showing through. */
+  background: var(--ink);
+}
+.factions .body {
+  --tabs: 66px;
+  gap: 14px;
+  /* The nations and the table heading stick to the top edge, so nothing may show above them. */
+  padding-top: 0;
+}
+.factions h3 {
+  font-size: 22px;
+}
+.fo-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--tabs);
+  padding: 13px 0 9px;
+  background: var(--ink);
+}
+.fo-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--ink-2);
+}
+.fo-tab b {
+  font: 400 18px var(--display);
+}
+.fo-tab .crest {
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+}
+.fo-tab:hover {
+  background: var(--ink-3);
+}
+.fo-tab.on {
+  background: var(--ink-3);
+  border-color: var(--brass);
+  box-shadow: inset 0 -3px var(--brass);
+}
+
+.fo-profile {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--line);
+  border-top: 5px solid var(--c);
+  border-radius: 3px;
+  background: linear-gradient(color-mix(in srgb, var(--c) 30%, var(--ink-2)), var(--ink-2) 110px);
+}
+.fo-who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.fo-who .crest {
+  width: 48px;
+  height: 48px;
+  font-size: 25px;
+  flex: none;
+}
+.fo-who h3 {
+  font-size: 30px;
+}
+.fo-who .hint {
+  color: var(--bone);
+}
+.fo-colours {
+  display: flex;
+  margin-left: auto;
+  border: 1px solid #0008;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.fo-colours i {
+  width: 34px;
+  height: 24px;
+  background: var(--c);
+}
+.fo-colours i + i {
+  width: 14px;
+  background: var(--a);
+}
+.fo-about {
+  max-width: 75ch;
+  font-size: 17px;
+}
+.fo-traits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+.fo-trait {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 11px 14px 12px;
+  background: #0c151c99;
+  border-radius: 3px;
+}
+.fo-trait strong {
+  font: 400 30px/1.1 var(--display);
+  color: var(--patina);
+}
+.fo-trait.temper strong {
+  color: var(--bone);
+}
+.fo-trait p {
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--dim);
+}
+
+.fo-units,
+.fo-notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.fo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.fo-changed {
+  color: var(--patina);
+}
+.fo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.fo-table thead {
+  position: sticky;
+  top: var(--tabs);
+  z-index: 1;
+  background: var(--ink);
+  box-shadow: 0 1px var(--line);
+}
+.fo-table thead th {
+  padding: 4px 2px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--dim);
+  text-align: right;
+  vertical-align: bottom;
+}
+.fo-table thead th:first-child,
+.fo-table .fo-needs {
+  text-align: left;
+}
+.fo-table thead .fo-needs {
+  padding: 8px 2px 8px 14px;
+  line-height: 1.1;
+}
+.fo-table thead button {
+  padding: 4px 6px;
+  border-radius: 3px;
+  text-align: inherit;
+  line-height: 1.1;
+}
+.fo-table thead button:hover {
+  background: var(--ink-3);
+}
+.fo-table thead .on button {
+  color: var(--bone);
+  box-shadow: inset 0 -2px var(--brass);
+}
+.fo-table tbody tr {
+  border-bottom: 1px solid var(--ink-3);
+}
+.fo-table tbody tr:hover {
+  background: var(--ink-2);
+}
+.fo-table tbody th {
+  width: 320px;
+  padding: 6px 8px 6px 0;
+  font-weight: 500;
+  text-align: left;
+}
+.fo-table td {
+  padding: 6px 8px;
+  text-align: right;
+}
+.fo-table td.none b {
+  color: var(--dim);
+  font-weight: 500;
+}
+.fo-table td b {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.fo-table td b small {
+  font-size: 13px;
+}
+.fo-table .bar {
+  height: 3px;
+  min-width: 34px;
+  margin-top: 4px;
+}
+.fo-table .bar > i {
+  background: var(--line);
+}
+.fo-table .fo-changed .bar > i {
+  background: var(--patina);
+}
+.fo-table .none .bar {
+  visibility: hidden;
+}
+.fo-table .fo-lbl {
+  display: none;
+}
+.fo-table .fo-needs {
+  width: 150px;
+  padding-left: 14px;
+  line-height: 1.2;
+}
+.fo-needs small {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+}
+.fo-unit {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.fo-unit b {
+  margin-right: 8px;
+  font: 400 18px var(--display);
+}
+.fo-unit small {
+  font-size: 13px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.fo-unit small .ic {
+  margin-right: 4px;
+}
+.fo-unit p {
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--dim);
+}
+.fo-pic {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  color: var(--dim);
+  background: linear-gradient(#4d6878, #263a47);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.fo-pic img {
+  width: 100%;
+  height: 100%;
+}
+
+.fo-notes dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 14px;
+  margin: 0;
+}
+.fo-notes dt {
+  font-weight: 700;
+}
+.fo-notes dd {
+  margin: 0;
+}
+
+/* Too narrow for thirteen columns: each regiment becomes a card and the headings a row of sort buttons. */
+@media (max-width: 1080px) {
+  .fo-table,
+  .fo-table tbody {
+    display: block;
+  }
+  .fo-table thead,
+  .fo-table thead tr {
+    display: flex;
+  }
+  .fo-table thead tr {
+    flex-wrap: wrap;
+    padding: 4px 0;
+  }
+  .fo-table thead th {
+    padding: 0;
+  }
+  .fo-table thead .fo-needs {
+    display: none;
+  }
+  .fo-table tbody {
+    display: grid;
+    gap: 10px;
+    padding-top: 10px;
+  }
+  .fo-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 10px 12px;
+    border: 1px solid var(--ink-3);
+    border-radius: 3px;
+    background: var(--ink-2);
+  }
+  .fo-table tbody th {
+    grid-column: 1 / -1;
+    width: auto;
+    padding: 0 0 6px;
+  }
+  .fo-table td {
+    padding: 5px 12px 5px 0;
+    text-align: left;
+  }
+  .fo-table td b {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .fo-table .fo-lbl {
+    display: block;
+    font-size: 13px;
+    color: var(--dim);
+  }
+  .fo-table .fo-needs {
+    grid-column: 1 / -1;
+    width: auto;
+    padding-left: 0;
+  }
+  .fo-table .fo-needs > * {
+    display: inline;
+    margin-right: 6px;
+  }
+}
+@media (max-width: 900px) {
+  .fo-tab {
+    justify-content: center;
+    border-left: 4px solid var(--c);
+    padding: 7px 4px;
+  }
+  .fo-tab .crest {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .factions .body {
+    --tabs: 0px;
+  }
+  .fo-tabs {
+    position: static;
+    height: auto;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .fo-table tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -5,10 +5,12 @@ import { TECHS, TECH } from '../../data/techs';
 import { ARMY_CAP, RECRUITABLE, UNITS, type UnitDef } from '../../data/units';
 import type { City, Faction, GameState, QueueItem, Regiment } from '../types';
 import { spawn } from './armies';
-import { armyAt, civilianAt, tileFaction } from './state';
+import { armyAt, civilianAt, civOf, tileFaction } from './state';
 
 export const SETTLER_COST = 45;
 export const SCOUT_COST = 18;
+/** Share added to a regiment's cost while its nation lacks the iron or horses it needs. */
+export const SHORTAGE = 0.5;
 
 export const canResearch = (f: Faction, id: string): boolean =>
   !f.techs.includes(id) && TECH[id].req.every((r) => f.techs.includes(r));
@@ -33,9 +35,9 @@ export function unitCost(s: GameState, c: City, def: UnitDef): number {
     if (c.buildings.includes('stables')) k -= 0.2;
   } else if (def.cls !== 'siege') {
     if (c.buildings.includes('barracks')) k -= 0.15;
-    if (s.factions[c.owner].civ === 'rome') k -= 0.15;
+    k -= civOf(s, c.owner).bonus.footDiscount ?? 0;
   }
-  if (def.needs && !hasResource(s, c.owner, def.needs)) k += 0.5;
+  if (def.needs && !hasResource(s, c.owner, def.needs)) k += SHORTAGE;
   return Math.round(def.cost * k);
 }
 export function itemCost(s: GameState, c: City, it: QueueItem): number {
