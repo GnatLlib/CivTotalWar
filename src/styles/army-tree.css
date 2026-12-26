@@ -1,0 +1,297 @@
+/* The trees of regiments and equipment, and the details beside them. */
+.at-box {
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--c);
+  border-radius: 3px;
+  background: linear-gradient(color-mix(in srgb, var(--c) 18%, var(--ink)), #101a22 180px);
+}
+.at-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(138px, 1fr));
+  gap: 0 22px;
+  min-width: 802px;
+  padding: 0 12px 12px;
+}
+.at-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  /* Reaches across the gaps, so nothing shows through between the headings. */
+  margin: 0 -12px;
+  padding: 7px 12px 6px;
+  background: var(--ink);
+  box-shadow: 0 1px var(--line);
+  line-height: 1.15;
+}
+.at-head b {
+  font: 400 21px/1 var(--display);
+  color: var(--brass);
+}
+.at-head small {
+  width: 0;
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+.at-line {
+  grid-column: 1 / -1;
+  position: relative;
+  padding: 9px 0 3px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--dim);
+}
+.at-line span {
+  position: sticky;
+  left: 0;
+}
+.at-cell {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.at-wires {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.at-wires svg {
+  display: block;
+}
+.at-wires path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.at-wires path.on {
+  stroke: var(--brass);
+  stroke-width: 3;
+}
+.at-node {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  min-height: 46px;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--ink-2);
+  text-align: left;
+  line-height: 1.12;
+  /* Clear of the headings that stick to the top when the arrow keys scroll to it. */
+  scroll-margin: 62px 12px 12px;
+}
+.at-node:hover {
+  background: var(--ink-3);
+}
+.at-node.kin {
+  border-color: color-mix(in srgb, var(--brass) 65%, var(--line));
+}
+.at-node.on {
+  border-color: var(--brass);
+  background: var(--ink-3);
+  box-shadow: 0 0 0 1px var(--brass);
+}
+.at-node .fo-pic {
+  width: 42px;
+  height: 52px;
+  font-size: 22px;
+}
+.at-node .fo-pic img,
+.ad-top .fo-pic img {
+  object-fit: cover;
+}
+.at-node b {
+  display: block;
+  overflow-wrap: break-word;
+  font-size: 14px;
+}
+.at-node > i {
+  align-self: start;
+  padding: 3px 0 0 4px;
+  color: var(--gold);
+}
+.at-node small {
+  font-size: 13px;
+  color: var(--dim);
+}
+.at-node small .ic {
+  margin-right: 3px;
+}
+.fx {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 13px;
+}
+.at-node .fx {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+.fo-common {
+  position: sticky;
+  left: 0;
+  padding: 0 12px 12px;
+}
+
+.fo-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  padding: 10px 16px 18px;
+}
+.ad-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 0;
+}
+.ad-bar .sq {
+  position: relative;
+  top: 16px;
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+}
+.ad-bar .link {
+  position: relative;
+  top: 12px;
+}
+.ad-bar:has(.link) {
+  height: 24px;
+}
+.ad-bar:has(.link) .sq {
+  top: 4px;
+}
+.ad-bar:has(.link) .link {
+  top: 0;
+}
+.ad-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding-right: 30px;
+}
+.ad-top .fo-pic {
+  width: 104px;
+  height: 112px;
+}
+.ad-top h3 {
+  margin-bottom: 4px;
+}
+.ad-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 3px;
+  background: var(--ink-3);
+  color: var(--gold);
+  font-size: 32px;
+}
+.ad-kind {
+  font-size: 15px;
+  color: var(--dim);
+}
+.ad-kind .ic {
+  margin-right: 5px;
+}
+.ad-trait {
+  padding: 6px 10px;
+  border-left: 3px solid var(--brass);
+  background: #0c151c99;
+  font-size: 15px;
+}
+.ad-trait b {
+  color: var(--brass);
+}
+.ad-needs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 15px;
+}
+.ad-needs dt {
+  color: var(--dim);
+}
+.ad-needs dd {
+  margin: 0;
+}
+.fo-side section {
+  display: grid;
+  gap: 5px;
+}
+.fo-side h4 {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font: 400 18px/1.2 var(--display);
+}
+.ad-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ad-links button {
+  padding: 2px 8px 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--ink);
+  font-size: 14px;
+  text-align: left;
+}
+.ad-links button:hover {
+  background: var(--ink-3);
+  border-color: var(--brass);
+}
+.tier {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 5px;
+  font: 400 13px/1 var(--display);
+  text-align: center;
+  color: var(--brass);
+}
+.ad-gear {
+  display: grid;
+  gap: 3px;
+  margin-top: 4px;
+}
+.ad-gear > b {
+  font-size: 14px;
+}
+.ad-gear > b .ic {
+  margin-right: 5px;
+  color: var(--dim);
+}
+
+/* No room beside the tree: the details open below it. */
+@media (max-width: 1000px) {
+  .modal-wrap:has(.factions) {
+    padding: 0;
+  }
+  .modal.factions {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .fo-side {
+    width: auto;
+    max-height: 44vh;
+    border-width: 2px 0 0;
+    border-color: var(--brass);
+  }
+}

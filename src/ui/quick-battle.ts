@@ -5,23 +5,48 @@ import { browserStore } from '../audio/settings';
 import type { BattleSetup } from '../battle/types';
 import { odds } from '../campaign/encounter';
 import { CIV, CIVS, type CivDef } from '../data/civs';
-import { bannerOf, bannersFor, gearFor, gearOf, MAX_GEAR, type Banner, type Gear } from '../data/gear';
-import { rosterOf } from '../data/rosters';
-import { UNITS, type UnitDef } from '../data/units';
-import { PortraitStudio } from '../gfx/portraits';
+import {
+  bannerOf,
+  bannersFor,
+  gainOf,
+  gearFor,
+  gearOf,
+  MAX_GEAR,
+  type Banner,
+  type Gear,
+} from '../data/gear';
+import { TRAITS } from '../data/traits';
+import { UNITS, type UnitClass, type UnitDef } from '../data/units';
+import { effectList, tierMark } from './army-detail';
 import { h, hex, onColor, tooltip } from './dom';
-import { cell, CLASS_NAME, DETAIL_STATS, MAIN_STATS, traits, type Stat } from './faction-facts';
-import { effects, iconOf } from './gear-facts';
-import { icon, unitIcon } from './icons';
+import {
+  cell,
+  CLASS_NAME,
+  CLASSES,
+  DETAIL_STATS,
+  FINE_STATS,
+  headcount,
+  MAIN_STATS,
+  NUMERAL,
+  roster,
+  TIERS,
+  traits,
+} from './faction-facts';
+import { moveTab } from './focus';
+import { iconOf, KIND_NAME, KINDS } from './gear-facts';
+import { icon } from './icons';
 import { modal } from './modal';
+import { Pictures } from './pictures';
 import {
   addRegiment,
   attacks,
   battleBonus,
+  choices,
   clearArmy,
   colours,
   countText,
   duplicate,
+  equipAll,
   GARRISON,
   generalName,
   guards,
@@ -39,6 +64,7 @@ import {
   toggleGear,
   totals,
   whyFull,
+  type Kit,
   type Place,
   type QuickPlan,
   type Regiment,
@@ -66,27 +92,20 @@ const SIZE_NAMES: [Size, string][] = [
   ['standard', 'Standard'],
   ['large', 'Larger'],
 ];
+const KIT_NAMES: [Kit, string][] = [
+  ['none', 'None'],
+  ['standard', 'Standard'],
+  ['elite', 'Elite'],
+];
+const CLASS_NAMES: [UnitClass | 'all', string][] = [
+  ['all', 'All'],
+  ...CLASSES.map((c) => [c, CLASS_NAME[c]] as [UnitClass, string]),
+];
+const TIER_NAMES = TIERS.map((t) => [String(t), NUMERAL[t]] as [string, string]);
 /** Cost and upkeep mean nothing outside the campaign. */
 const STATS = MAIN_STATS.filter((s) => s.id !== 'cost' && s.id !== 'upkeep');
 /** Finer figures, shown only where something the regiment carries changes them. */
-const FINE_STATS: Stat[] = [
-  ...DETAIL_STATS.filter((s) => s.id !== 'walk'),
-  {
-    id: 'scatter',
-    label: 'Scatter',
-    hint: 'How far shots stray, in metres for every 100 m they fly.',
-    get: (d) => (d.range ? d.scatter : null),
-    low: true,
-  },
-  {
-    id: 'tire',
-    label: 'Tiring',
-    hint: 'How fast it tires, compared with an ordinary regiment. Tired men are slower, weaker and less steady.',
-    get: (d) => d.tire * 100,
-    unit: '%',
-    low: true,
-  },
-];
+const DEEP_STATS = [...DETAIL_STATS.filter((s) => s.id !== 'walk'), ...FINE_STATS];
 const stat = (id: string, d: UnitDef): string =>
   String(Math.round(MAIN_STATS.find((s) => s.id === id)!.get(d) ?? 0));
 
@@ -109,13 +128,21 @@ function store(p: QuickPlan): void {
 }
 
 export function quickBattle(start: (b: BattleSetup) => void): void {
-  const studio = new PortraitStudio();
+  const pictures = new Pictures();
   let plan = readPlan(stored());
   const past: QuickPlan[] = [];
   /** The regiment shown in detail on each side. */
   const chosen: [number, number] = [first(0), first(1)];
   /** The army on show where there is no room for two. */
   let front: Who = 0;
+  /** What each side shows below its army, and what the lists there are narrowed to. */
+  const sieve = ([0, 1] as const).map(() => ({
+    adding: false,
+    cls: 'all' as UnitClass | 'all',
+    tier: 'all',
+    upTo: '5',
+    lesser: false,
+  }));
 
   function first(who: Who): number {
     return plan.sides[who].regiments[0]?.id ?? 0;
@@ -153,12 +180,12 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
       ),
     );
   }
-  function picture(type: string, who: Who): HTMLElement {
-    const pic = h('span.fo-pic', { html: unitIcon(type) });
-    studio.request(type, colours(plan, who).color, (url) =>
-      pic.replaceChildren(h('img', { src: url, alt: '' })),
-    );
-    return pic;
+  const picture = (type: string, who: Who): HTMLElement => pictures.of(type, colours(plan, who).color);
+  /** Changes what is on show, not the armies. */
+  function narrow(who: Who, change: Partial<(typeof sieve)[number]>): void {
+    Object.assign(sieve[who], change);
+    audio.play('click');
+    draw();
   }
 
   function head(who: Who, civ: CivDef): HTMLElement {
@@ -216,11 +243,11 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
         'span',
         {},
         h('b', {}, d.name),
-        h('small.num', {}, `${d.men} ${d.cls === 'siege' ? 'engines' : 'men'}`),
+        h('small.num', {}, headcount(d)),
         h(
           'small.num',
           {},
-          d.range ? `Range ${stat('range', d)}` : `Att ${stat('atk', d)} · Def ${stat('def', d)}`,
+          shoots(d) ? `Range ${stat('range', d)}` : `Att ${stat('atk', d)} · Def ${stat('def', d)}`,
         ),
       ),
       xp ? h('span.qb-xp', { role: 'img', 'aria-label': `Experience ${xp}` }, chevrons(xp)) : null,
@@ -233,6 +260,8 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
         : null,
     );
   }
+  /** Whoever throws a volley and then goes in with the sword is a fighter first. */
+  const shoots = (d: UnitDef): boolean => d.cls === 'missile' || d.cls === 'siege';
   /** The marks the campaign puts on experienced regiments. */
   const chevrons = (xp: number): string => '›'.repeat(Math.ceil(xp / 3));
 
@@ -267,11 +296,14 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
       ...upgrades(who, r),
     ];
   }
-  /** A button for everything the regiment could carry, pressed for what it does. */
+  /** Buttons for what the regiment could carry, by kind, each pressed for what it does. */
   function upgrades(who: Who, r: Regiment): HTMLElement[] {
     const has = gearOf(r.type, r.extras?.equipment),
       flag = bannerOf(r.type, r.extras?.banner),
-      flags = bannersFor(r.type);
+      { upTo, lesser } = sieve[who],
+      flags = bannersFor(r.type).filter((b) => b === flag || (b.tier ?? 1) <= Number(upTo)),
+      list = choices(r, Number(upTo), lesser),
+      hidden = gearFor(r.type).filter((g) => (g.tier ?? 1) <= Number(upTo)).length;
     const pick = (g: Gear | Banner, on: boolean, full: boolean, next: () => QuickPlan): HTMLElement =>
       tooltip(
         h(
@@ -283,49 +315,72 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
             disabled: full,
             onclick: () => commit(next()),
           },
-          h('i', { html: icon(iconOf(g)) }),
-          h('b', {}, g.name),
-          h(
-            'small.num',
-            {},
-            ...effects(g).map((e) => h('span', { class: e.good ? 'fo-changed' : 'qb-worse' }, e.text)),
-          ),
+          h('b', {}, tierMark(g.tier), g.name),
+          h('em.num', { 'aria-label': 'Strength' }, `+${Math.round(100 * gainOf(r.type, g))}%`),
+          effectList(g),
         ),
         () => g.desc,
       );
-    const field = (label: string, hint: string, picks: HTMLElement[]): HTMLElement =>
+    const group = (label: string, ic: string, picks: HTMLElement[]): HTMLElement =>
       h(
-        'div.field',
-        {},
-        h('span.lbl', {}, label),
-        h('p.hint', {}, hint),
-        h('div.qb-picks', { role: 'group', 'aria-label': label }, ...picks),
+        'div.qb-kind',
+        { role: 'group', 'aria-label': label },
+        h('h5', { html: icon(ic) }, label),
+        h('div.qb-picks', {}, ...picks),
       );
     return [
-      field(
-        'Equipment',
-        `${has.length} of ${MAX_GEAR}, no two of a kind. ${has.length < MAX_GEAR ? 'Everything has its price.' : 'Take one off to carry another kind.'}`,
-        gearFor(r.type).map((g) =>
-          pick(g, has.includes(g), has.length >= MAX_GEAR && !has.some((x) => x.kind === g.kind), () =>
-            toggleGear(plan, who, r, g),
+      h(
+        'div.qb-gear',
+        {},
+        h(
+          'div.qb-gearbar',
+          {},
+          h('h4', {}, 'Equipment'),
+          h(
+            'p.hint',
+            {},
+            `${has.length} of ${MAX_GEAR}, no two of a kind. ${has.length < MAX_GEAR ? 'Percentages are strength gained.' : 'Take one off to carry another kind.'}`,
           ),
+          seg('Up to tier', `${who}-upto`, TIER_NAMES, upTo, (v) => narrow(who, { upTo: v })),
         ),
-      ),
-      ...(flags.length
-        ? [
-            field(
-              'Banner',
-              'One at most. Two of the same banner side by side do not add up.',
+        ...KINDS.map((k) => ({ k, of: list.filter((g) => g.kind === k) }))
+          .filter(({ of }) => of.length)
+          .map(({ k, of }) =>
+            group(
+              KIND_NAME[k],
+              iconOf(of[0]),
+              of.map((g) =>
+                pick(g, has.includes(g), has.length >= MAX_GEAR && !has.some((x) => x.kind === g.kind), () =>
+                  toggleGear(plan, who, r, g),
+                ),
+              ),
+            ),
+          ),
+        lesser || hidden > list.length
+          ? h(
+              'button.link',
+              { 'data-k': `${who}-lesser`, onclick: () => narrow(who, { lesser: !lesser }) },
+              lesser ? 'Show only the best of each line' : `Show all ${hidden} pieces, lesser ones too`,
+            )
+          : null,
+        flags.length
+          ? group(
+              'Banner: one at most. Two of the same side by side do not add up.',
+              'flag',
               flags.map((b) =>
                 pick(b, b === flag, false, () =>
                   setExtras(plan, who, r.id, { banner: b === flag ? undefined : b.id }),
                 ),
               ),
-            ),
-          ]
-        : []),
+            )
+          : null,
+      ),
     ];
   }
+
+  const kindOf = (d: UnitDef): string => `${CLASS_NAME[d.cls]}${d.tier ? `, tier ${NUMERAL[d.tier]}` : ''}`;
+  const traitLines = (d: UnitDef): HTMLElement[] =>
+    (d.traits ?? []).map((t) => h('p.qb-trait', {}, h('b', {}, TRAITS[t].name), ' ', TRAITS[t].desc));
 
   function detail(who: Who, civ: CivDef): HTMLElement {
     const r = plan.sides[who].regiments.find((x) => x.id === chosen[who]);
@@ -333,7 +388,7 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
       return h(
         'section.qb-detail.none',
         {},
-        h('p.hint', {}, 'No regiments yet. Add some below, or take a ready-made army.'),
+        h('p.hint', {}, 'No regiments yet. Add some, or take a ready-made army.'),
       );
     const d = UNITS[r.type],
       mine = regimentStats(r, civ),
@@ -345,8 +400,9 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
       h(
         'div.qb-what',
         {},
-        h('h4', {}, d.name, ' ', h('small', {}, CLASS_NAME[d.cls])),
+        h('h4', {}, d.name, ' ', h('small', {}, kindOf(d))),
         h('p.hint', {}, d.desc),
+        ...traitLines(d),
       ),
       h(
         'div.qb-acts',
@@ -372,7 +428,7 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
         {},
         ...[
           ...STATS.map((st) => ({ st, c: cell(st, d, civ, mine) })).filter(({ c }) => c.value !== null),
-          ...FINE_STATS.map((st) => ({ st, c: cell(st, d, civ, mine) })).filter(({ c }) => c.delta),
+          ...DEEP_STATS.map((st) => ({ st, c: cell(st, d, civ, mine) })).filter(({ c }) => c.delta),
         ].map(({ st, c }) =>
           tooltip(
             h(
@@ -390,34 +446,59 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
   }
 
   function recruits(who: Who, civ: CivDef): HTMLElement {
-    const list = rosterOf(civ.id),
-      why = [...new Set(list.map((d) => whyFull(plan, who, d.id)).filter(Boolean))];
+    const all = roster(civ.id).filter((d) => d.recruitable),
+      { cls, tier } = sieve[who],
+      shown = all.filter(
+        (d) => (cls === 'all' || d.cls === cls) && (tier === 'all' || d.tier === Number(tier)),
+      ),
+      why = [...new Set(shown.map((d) => whyFull(plan, who, d.id)).filter(Boolean))];
     return h(
       'section.qb-roster',
       {},
-      h('h4', {}, 'Add a regiment'),
-      ...why.map((t) => h('p.warn', {}, t)),
       h(
-        'div.qb-grid',
+        'div.qb-sieve',
         {},
-        ...list.map((d) =>
-          tooltip(
-            h(
-              'button.qb-tile.add',
-              {
-                'data-k': `${who}-add-${d.id}`,
-                'aria-label': `Add ${d.name}`,
-                disabled: !!whyFull(plan, who, d.id),
-                onclick: () => add(who, d.id),
-              },
-              picture(d.id, who),
-              h('span', {}, h('b', {}, d.name), h('small', {}, CLASS_NAME[d.cls])),
-              h('i', { 'aria-hidden': 'true' }, '+'),
-            ),
-            () => d.desc,
+        seg('Class', `${who}-cls`, CLASS_NAMES, cls, (v) => narrow(who, { cls: v })),
+        seg('Tier', `${who}-tier`, [['all', 'All'], ...TIER_NAMES], tier, (v) => narrow(who, { tier: v })),
+      ),
+      ...why.map((t) => h('p.warn', {}, t)),
+      shown.length ? null : h('p.hint', {}, `${civ.name} has none of these.`),
+      ...CLASSES.map((c) => shown.filter((d) => d.cls === c))
+        .filter((l) => l.length)
+        .map((l) =>
+          h(
+            'div.qb-kind',
+            { role: 'group', 'aria-label': CLASS_NAME[l[0].cls] },
+            h('h5', { html: icon(l[0].cls) }, CLASS_NAME[l[0].cls]),
+            h('div.qb-grid', {}, ...l.map((d) => recruit(who, d, civ))),
           ),
         ),
+    );
+  }
+  function recruit(who: Who, d: UnitDef, civ: CivDef): HTMLElement {
+    const mine = regimentStats({ id: 0, type: d.id }, civ);
+    return tooltip(
+      h(
+        'button.qb-tile.add',
+        {
+          'data-k': `${who}-add-${d.id}`,
+          'aria-label': `Add ${d.name}, tier ${d.tier}, strength ${d.power}`,
+          disabled: !!whyFull(plan, who, d.id),
+          onclick: () => add(who, d.id),
+        },
+        picture(d.id, who),
+        h('span', {}, h('b', {}, d.name), h('small.num', {}, tierMark(d.tier), `Strength ${d.power}`)),
+        h('i', { 'aria-hidden': 'true' }, '+'),
       ),
+      () => [
+        h('p', {}, d.desc),
+        h(
+          'p.num',
+          {},
+          `${headcount(d)} · ${['atk', 'def', 'armor', 'morale'].map((k) => `${MAIN_STATS.find((s) => s.id === k)!.label} ${stat(k, mine)}`).join(' · ')}${d.range ? ` · Range ${stat('range', mine)}` : ''}`,
+        ),
+        ...traitLines(d),
+      ],
     );
   }
 
@@ -425,7 +506,8 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
     const a = plan.sides[who],
       civ = CIV[a.civ],
       c = colours(plan, who),
-      t = totals(plan, who);
+      t = totals(plan, who),
+      { adding } = sieve[who];
     return h(
       'section.qb-side',
       {
@@ -442,6 +524,11 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
         ),
         seg('Size', `${who}-size`, SIZE_NAMES, a.size, (v) =>
           commit(muster(plan, who, a.source, v, newSeed())),
+        ),
+        tooltip(
+          seg('Equip everyone', `${who}-kit`, KIT_NAMES, a.kit, (v) => commit(equipAll(plan, who, v))),
+          () =>
+            "Fits every regiment, and any that join, with two pieces that suit it. Elite takes the best of the army's own times, Standard what was good an age or two before.",
         ),
       ),
       h(
@@ -471,8 +558,31 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
         { role: 'group', 'aria-label': 'Regiments' },
         ...a.regiments.map((r) => tile(who, r, civ)),
       ),
-      detail(who, civ),
-      recruits(who, civ),
+      h(
+        'div.seg.qb-below',
+        { role: 'group', 'aria-label': 'Below the army' },
+        ...(
+          [
+            [
+              false,
+              `About ${UNITS[a.regiments.find((r) => r.id === chosen[who])?.type ?? '']?.name ?? 'the regiment'}`,
+            ],
+            [true, 'Add regiments'],
+          ] as const
+        ).map(([v, label]) =>
+          h(
+            'button',
+            {
+              class: v === adding ? 'on' : '',
+              'aria-pressed': v === adding,
+              'data-k': `${who}-below-${v}`,
+              onclick: () => narrow(who, { adding: v }),
+            },
+            label,
+          ),
+        ),
+      ),
+      adding ? recruits(who, civ) : detail(who, civ),
     );
   }
 
@@ -495,7 +605,7 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
     const page = armies.closest('.body'),
       top = page?.scrollTop ?? 0,
       focus = (document.activeElement as HTMLElement | null)?.dataset?.k;
-    studio.cancel();
+    pictures.forget();
     place.replaceChildren(
       seg('Battlefield', 'place', PLACE_NAMES, plan.place, (v) => commit(setPlace(plan, v))),
     );
@@ -541,7 +651,7 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
     const find = (key: string): HTMLButtonElement | null =>
       document.querySelector(`.quick [data-k="${key}"]:not(:disabled)`);
     const who = k.startsWith('1-') ? 1 : 0;
-    (find(k) ?? find(`r${chosen[who]}`) ?? find(`${who}-add-${UNITS.spearmen.id}`) ?? go).focus({
+    (find(k) ?? find(`r${chosen[who]}`) ?? find(`${who}-clear`) ?? go).focus({
       preventScroll: true,
     });
   }
@@ -556,8 +666,10 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
   }
   function show(next: QuickPlan): void {
     plan = next;
-    for (const who of [0, 1] as const)
+    for (const who of [0, 1] as const) {
       if (!plan.sides[who].regiments.some((r) => r.id === chosen[who])) chosen[who] = first(who);
+      if (!chosen[who]) sieve[who].adding = true;
+    }
     store(plan);
     draw();
   }
@@ -572,10 +684,9 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
   }
   function choose(who: Who, id: number): void {
     chosen[who] = id;
-    audio.play('click');
-    draw();
+    narrow(who, { adding: false });
   }
-  /** Shows the new regiment straight away. */
+  /** The list stays open, so several can be added in a row. */
   function add(who: Who, type: string): void {
     const next = addRegiment(plan, who, type);
     if (next !== plan) chosen[who] = plan.next;
@@ -603,6 +714,7 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
   /** Ctrl+Z anywhere; arrows, Delete and D while a regiment has the focus. */
   const keys = (e: KeyboardEvent): void => {
     const at = document.activeElement as HTMLElement | null;
+    if (e.key === 'Tab') return moveTab(armies.closest('.modal')!, e);
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing(at)) {
       e.preventDefault();
       back();
@@ -638,7 +750,7 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
     closable: true,
     onClose: () => {
       window.removeEventListener('keydown', keys, true);
-      studio.dispose();
+      pictures.dispose();
     },
     body: [
       place,

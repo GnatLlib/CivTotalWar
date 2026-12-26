@@ -5,17 +5,35 @@
 
 import { SHORTAGE } from '../campaign/rules/production';
 import { BUILDING, BUILDINGS } from '../data/buildings';
+import { ARMY_BOOKS } from '../data/armies';
 import { CIVS, type CivDef } from '../data/civs';
+import { bannersFor, gainOf, gearFor } from '../data/gear';
+import type { Banner, Gear } from '../data/gear-types';
+import { rosterOf } from '../data/rosters';
 import { TECH } from '../data/techs';
-import { RECRUITABLE, UNITS, type UnitClass, type UnitDef } from '../data/units';
+import { UNITS, type Tier, type UnitClass, type UnitDef } from '../data/units';
 
 const round1 = (v: number): number => Math.round(v * 10) / 10;
 const signed = (v: number): string => `${v < 0 ? '−' : '+'}${Math.abs(round1(v))}`;
 const percent = (share: number): string => `${signed(Math.round(share * 100))}%`;
 
-/** Recruits as the table groups them, then the two regiments nobody recruits. */
-export const ROSTER: UnitDef[] = [...RECRUITABLE, ...Object.values(UNITS).filter((d) => !d.recruitable)];
+const rosters = new Map<string, UnitDef[]>();
+/** The nation's own regiments, foot first and weakest first, then the two that serve every nation. */
+export function roster(civ: string): UnitDef[] {
+  let l = rosters.get(civ);
+  if (!l) {
+    const own = rosterOf(civ).filter((d) => d.recruitable);
+    l = [...CLASSES.flatMap((c) => byStrength(own.filter((d) => d.cls === c))), UNITS.militia, UNITS.general];
+    rosters.set(civ, l);
+  }
+  return l;
+}
+const byStrength = (l: UnitDef[]): UnitDef[] =>
+  l.sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || a.power - b.power);
 
+export const CLASSES: UnitClass[] = ['infantry', 'spear', 'missile', 'cavalry', 'siege'];
+export const TIERS: Tier[] = [1, 2, 3, 4, 5];
+export const NUMERAL: Record<Tier, string> = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V' };
 export const CLASS_NAME: Record<UnitClass, string> = {
   infantry: 'Infantry',
   spear: 'Spears',
@@ -23,6 +41,11 @@ export const CLASS_NAME: Record<UnitClass, string> = {
   cavalry: 'Cavalry',
   siege: 'Siege',
 };
+/** Headcount in words: a regiment of elephants has no '10 men'. */
+export function headcount(d: UnitDef): string {
+  const many = d.look?.mount === 'elephant' ? 'elephants' : d.look?.mount === 'chariot' ? 'chariots' : 'men';
+  return `${d.men} ${d.cls === 'siege' ? 'engines' : many}`;
+}
 
 /** Production for one regiment. `extra` is a share added on top, such as for missing iron. */
 function price(d: UnitDef, civ: CivDef, extra = 0): number {
@@ -59,8 +82,20 @@ export interface Stat {
 const shoots = (get: (d: UnitDef) => number) => (d: UnitDef) => (d.range ? get(d) : null);
 const recruits = (get: (d: UnitDef) => number) => (d: UnitDef) => (d.recruitable ? get(d) : null);
 
+/** Not a figure of its own: it sums up the others. */
+export const STRENGTH: Stat = {
+  id: 'power',
+  label: 'Strength',
+  hint: 'What the regiment is worth overall, before bonuses. Cost and upkeep follow from it.',
+  get: (d) => d.power,
+};
 export const MAIN_STATS: Stat[] = [
-  { id: 'men', label: 'Men', hint: 'Soldiers at full strength. Catapults count engines.', get: (d) => d.men },
+  {
+    id: 'men',
+    label: 'Men',
+    hint: 'Soldiers at full strength. Elephants, chariots and engines count one each.',
+    get: (d) => d.men,
+  },
   { id: 'atk', label: 'Attack', hint: 'Raises the chance that a blow lands.', get: (d) => d.atk },
   {
     id: 'def',
@@ -153,6 +188,24 @@ export const DETAIL_STATS: Stat[] = [
     get: recruits((d) => d.mp),
   },
 ];
+/** Figures that only equipment changes for most regiments. */
+export const FINE_STATS: Stat[] = [
+  {
+    id: 'scatter',
+    label: 'Scatter',
+    hint: 'How far shots stray, in metres for every 100 m they fly.',
+    get: shoots((d) => d.scatter),
+    low: true,
+  },
+  {
+    id: 'tire',
+    label: 'Tiring',
+    hint: 'How fast it tires, compared with an ordinary regiment. Tired men are slower, weaker and less steady.',
+    get: (d) => Math.round(d.tire * 100),
+    unit: '%',
+    low: true,
+  },
+];
 export const STATS = [...MAIN_STATS, ...DETAIL_STATS];
 
 export interface Cell {
@@ -168,7 +221,7 @@ const peaks = new Map<Stat, number>();
 function peak(st: Stat): number {
   let p = peaks.get(st);
   if (p === undefined) {
-    p = Math.max(...CIVS.flatMap((c) => ROSTER.map((d) => st.get(fielded(d, c)) ?? 0)));
+    p = Math.max(...CIVS.flatMap((c) => roster(c.id).map((d) => st.get(fielded(d, c)) ?? 0)));
     peaks.set(st, p);
   }
   return p;
@@ -186,16 +239,17 @@ export function cell(st: Stat, d: UnitDef, civ: CivDef, mine = fielded(d, civ)):
     share: value / (peak(st) || 1),
   };
 }
-/** Whether this nation's version of the regiment differs from everyone else's. */
+/** Whether the nation's bonuses change the regiment's figures. */
 export const altered = (d: UnitDef, civ: CivDef): boolean =>
   STATS.some((st) => cell(st, d, civ).delta !== '');
 
 /** Rows in the order of one stat, best first or reversed. Regiments without the stat always come last. */
 export function sorted(st: Stat | null, flip: boolean, civ: CivDef): UnitDef[] {
-  if (!st) return ROSTER;
+  const all = roster(civ.id);
+  if (!st) return all;
   const dir = (st.low ? 1 : -1) * (flip ? -1 : 1),
     v = (d: UnitDef): number => cell(st, d, civ).value ?? dir * Infinity;
-  return [...ROSTER].sort((a, b) => (v(a) === v(b) ? 0 : (v(a) - v(b)) * dir));
+  return [...all].sort((a, b) => (v(a) === v(b) ? 0 : (v(a) - v(b)) * dir));
 }
 
 /** What it takes to field the regiment. */
@@ -204,8 +258,55 @@ export function needs(d: UnitDef, civ: CivDef): { main: string; note: string } {
   if (!d.recruitable) return { main: 'Guards every city', note: '' };
   return {
     main: d.tech ? `With ${TECH[d.tech].name}` : 'From the start',
-    note: d.needs ? `Needs ${d.needs}, or costs ${price(d, civ, SHORTAGE)}` : '',
+    note: [
+      d.needs ? `Needs ${d.needs}, or costs ${price(d, civ, SHORTAGE)}` : '',
+      d.building ? `Needs ${a(BUILDING[d.building].name.toLowerCase())}` : '',
+    ]
+      .filter(Boolean)
+      .join('. '),
   };
+}
+const a = (name: string): string => (name.endsWith('s') ? name : `a ${name}`);
+
+// ---------- the trees ----------
+
+/** Whatever grows from this in the tree. */
+export const later = <T extends { id: string; from?: string[] }>(x: T, all: T[]): T[] =>
+  all.filter((y) => y.from?.includes(x.id));
+/** Everything it can have come from and everything it can lead to, itself included. */
+export function family<T extends { id: string; from?: string[] }>(id: string, all: T[]): Set<string> {
+  const out = new Set([id]);
+  const up = (i: string): void =>
+    all
+      .find((x) => x.id === i)
+      ?.from?.forEach((p) => {
+        out.add(p);
+        up(p);
+      });
+  const down = (i: string): void =>
+    all.forEach((x) => {
+      if (!x.from?.includes(i)) return;
+      out.add(x.id);
+      down(x.id);
+    });
+  up(id);
+  down(id);
+  return out;
+}
+/** The nation's regiments that can carry the piece or the banner, and how much strength it adds to them. */
+export function carriers(g: Gear | Banner, civ: string): { units: UnitDef[]; gain: [number, number] } {
+  const units = roster(civ).filter((d) =>
+      ('kind' in g ? gearFor(d.id) : bannersFor(d.id)).includes(g as Gear),
+    ),
+    gains = units.map((d) => Math.round(100 * gainOf(d.id, g)));
+  return { units, gain: [Math.min(...gains), Math.max(...gains)] };
+}
+/** What a piece costs in the campaign, in gold: in full, and in place of the piece it is made from. */
+export function gearPrice(g: Gear | Banner): { full: number; over: { name: string; cost: number }[] } {
+  const full = g.price ?? 0,
+    own = ARMY_BOOKS[g.civ ?? '']?.gear ?? [];
+  const from = ('kind' in g ? (g.from ?? []) : []).map((id) => own.find((p) => p.id === id)!);
+  return { full, over: from.map((p) => ({ name: p.name, cost: Math.max(1, full - (p.price ?? 0)) })) };
 }
 
 export interface Trait {
@@ -252,7 +353,7 @@ export function traits({ bonus: b }: CivDef): Trait[] {
       label: 'Movement to enter a forest',
       detail: 'Woods cost armies, settlers and scouts no more than open ground.',
     });
-  const shooters = list(ROSTER.filter((d) => d.range).map((d) => d.name));
+  const shooters = 'Everything that shoots, siege engines included';
   if (b.rangeMul)
     out.push({ value: percent(b.rangeMul - 1), label: 'Range', detail: `${shooters}. ${NOT_AUTO}` });
   if (b.ammoMul)
