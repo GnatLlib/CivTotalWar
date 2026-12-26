@@ -129,10 +129,10 @@ export const CIVS: CivDef[] = [
     color: 0x1f8f86,
     accent: 0xf0d27a,
     aggression: 0.7,
-    perk: '+2 food in every city',
+    perk: '+1 food in every city',
     about:
       'Egyptian cities are well fed, so they grow sooner and can work poorer land. More citizens mean more science and more output.',
-    bonus: { food: 2 },
+    bonus: { food: 1 },
     cities: [
       'Memphis',
       'Thebes',
