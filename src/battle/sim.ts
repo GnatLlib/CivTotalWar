@@ -299,8 +299,11 @@ export class BattleSim {
       dir = side === 0 ? 1 : -1;
     const walls = this.field.wall !== null;
     const front = side === 0 ? (walls ? 92 : 66) : walls ? 44 : 66;
-    const place = (u: BUnit, x: number, back: number): void =>
+    const down: BUnit[] = [];
+    const place = (u: BUnit, x: number, back: number): void => {
       this.teleport(u, x, dir * (front + back), HOME[side]);
+      down.push(u);
+    };
     const rowOf = (list: BUnit[], back: number, gap = 5): number => {
       const total = list.reduce((w, u) => w + this.width(u) + gap, -gap);
       let x = -total / 2;
@@ -331,9 +334,25 @@ export class BattleSim {
     );
     const gen = us.find((u) => u.general);
     if (gen) place(gen, 0, (rows - 1) * 16 + 32);
+    // Each wing fills outwards to the edge of the field, then forms further ranks behind. Behind a line too
+    // wide to leave room for that, the horse left over stand in from the edge.
+    const depth = (u: BUnit): number => 2 * this.slots(u, u.alive, u.files)[0][1] + 2;
+    const clear = (u: BUnit, x: number, back: number): boolean =>
+      down.every(
+        (o) =>
+          Math.abs(o.x - x) >= (this.width(o) + this.width(u)) / 2 ||
+          Math.abs(Math.abs(o.z) - front - back) >= (depth(o) + depth(u)) / 2,
+      );
+    const edge = 185,
+      inner = Math.min(wide / 2 + 22, edge),
+      spots: [number, number][] = [];
+    for (const step of [32, -32])
+      for (let back = 8; front + back < FIELD_D / 2 - 8; back += 16)
+        for (let x = inner; x > 14 && x < edge + 32; x += step) spots.push([Math.min(x, edge), back]);
     us.filter((u) => u.def.cls === 'cavalry' && !u.general).forEach((u, i) => {
-      const s = i % 2 ? -1 : 1;
-      place(u, clamp(s * (wide / 2 + 22 + Math.floor(i / 2) * 32), -185, 185), 8);
+      const s = i % 2 ? -1 : 1,
+        [x, back] = spots.find(([x, back]) => clear(u, s * x, back)) ?? spots[0];
+      place(u, s * x, back);
     });
   }
   teleport(u: BUnit, x: number, z: number, face: number): void {
