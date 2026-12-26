@@ -1,6 +1,8 @@
 import type { BattleOutcome, BattleSetup, Biome, SideMods, SideSetup, UnitSetup } from '../battle/types';
 import { clamp } from '../core/noise';
+import { CIV } from '../data/civs';
 import { carriedPower } from '../data/gear';
+import { rating } from '../data/rating';
 import { UNITS, BATTLE_CAP } from '../data/units';
 import {
   armyById,
@@ -166,13 +168,35 @@ export function buildSetup(s: GameState, e: Encounter): BattleSetup {
   };
 }
 
+/** What a nation's gift for shooting or charging adds to one of its regiments, by nation and type. */
+const PERKS = new Map<string, number>();
+function perk(civ: string, type: string): number {
+  const { rangeMul, ammoMul, chargeMul } = CIV[civ]?.bonus ?? {};
+  if (!rangeMul && !ammoMul && !chargeMul) return 1;
+  const key = `${civ} ${type}`,
+    d = UNITS[type];
+  let k = PERKS.get(key);
+  if (k === undefined) {
+    const gifted = {
+      ...d,
+      range: d.range * (rangeMul ?? 1),
+      ammo: d.ammo * (ammoMul ?? 1),
+      charge: d.charge * (chargeMul ?? 1),
+    };
+    PERKS.set(key, (k = rating(gifted) / rating(d)));
+  }
+  return k;
+}
+
 /** Rough strength of each side including terrain, used for the odds bar and auto-resolve. */
 export function odds(setup: BattleSetup): [number, number] {
   const pow = (i: 0 | 1): number => {
     const sd = setup.sides[i];
     let p = sd.units.reduce((n, u) => {
       const d = UNITS[u.type];
-      return n + d.power * (u.men / d.men) * (1 + u.xp * 0.05) * carriedPower(u.type, u);
+      return (
+        n + d.power * (u.men / d.men) * (1 + u.xp * 0.05) * carriedPower(u.type, u) * perk(sd.civ, u.type)
+      );
     }, 0);
     if (sd.general) p = (p + 8) * (1 + sd.general.level * 0.04);
     // The general's own bonus is counted above, so this is only what the situation adds or takes away.

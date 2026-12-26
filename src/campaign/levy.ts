@@ -115,7 +115,7 @@ function bestDeal(s: GameState, a: Army, r: Regiment, purse: number, change: boo
 
 /**
  * Spends spare gold on the regiments standing in the nation's cities, the best bargains first: equipment and
- * banners before they march out, or new training (`change`), which costs them the turn, once they have stayed.
+ * banners, or new training (`change`), which costs them the turn and so waits until no enemy is near.
  */
 export function outfit(s: GameState, f: number, change: boolean): void {
   const fac = s.factions[f],

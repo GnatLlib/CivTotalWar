@@ -511,6 +511,8 @@ export async function aiTurn(s: GameState, f: number, h: AiHooks): Promise<void>
   if (!fac.alive) return;
   aiResearch(s, f);
   await diplomacy(s, f, h);
+  // New training first: it does more for the money, and equipment then goes to the better regiments.
+  outfit(s, f, true);
   outfit(s, f, false);
   for (const a of armiesOf(s, f)) {
     if (!s.armies.includes(a) || s.winner) continue;
@@ -518,7 +520,6 @@ export async function aiTurn(s: GameState, f: number, h: AiHooks): Promise<void>
     else if (a.kind === 'scout') await scoutTurn(s, a, h);
     else await armyTurn(s, a, h);
   }
-  outfit(s, f, true);
   for (const c of citiesOf(s, f)) {
     aiProduction(s, f, c);
     if (c.queue[0]?.id !== 'settler' && fac.gold > 160 && buyCost(s, c) < fac.gold - 80) buyItem(s, c);

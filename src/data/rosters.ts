@@ -29,8 +29,8 @@ export function starter(civ: string, cls: UnitClass = 'infantry'): UnitDef {
 const openRoster = (civ: string): UnitDef[] =>
   rosterOf(civ).filter((d) => d.recruitable && !d.tech && !d.needs && !d.building);
 
-/** Strength of the army every nation starts with: four Warbands. */
-const START = 40;
+/** Strength of the army every nation starts with, as nearly as its own regiments allow. */
+const START = 43;
 /**
  * The regiments a nation starts the campaign with: mostly infantry, with at most one of spears and one of
  * missiles. Whichever mix comes nearest to the same strength for everyone.
