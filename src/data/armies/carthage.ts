@@ -9,7 +9,7 @@ const LIBYAN = 0xa8754f,
 export const CARTHAGE = book({
   civ: 'carthage',
   about:
-    'A trading city that hires the best of every people: Iberian swords, Balearic slings, Numidian horse and the finest elephants of all. Slingers and javelin riders wear the enemy down, elephants break the front, and few citizens ever draw a blade. Loyalty varies with the pay, and a beaten elephant is everyone’s enemy.',
+    "A trading city that hires the best of every people: Iberian swords, Balearic slings, Numidian horse and the finest elephants of all. Slingers and javelin riders wear the enemy down, elephants break the front, and few citizens ever draw a blade. Loyalty varies with the pay, and a beaten elephant is everyone's enemy.",
   unitLines: [
     { id: 'citizens', name: 'Citizens of Carthage' },
     { id: 'libyan', name: 'Libyan Foot' },
@@ -102,11 +102,11 @@ export const CARTHAGE = book({
         cape: 'team',
       },
       men: 60,
-      atk: 38,
+      atk: 42,
       def: 43,
       armor: 54,
-      dmg: 9,
-      vsCav: 18,
+      dmg: 9.5,
+      vsCav: 12,
       morale: 84,
       charge: 6,
       walk: 2.2,
@@ -523,7 +523,7 @@ export const CARTHAGE = book({
       reload: 4.2,
       mdmg: 9,
       scatter: 3,
-      desc: 'Three slings a man, one for each distance, and lead cast to weight. A steady rain, thin against heavy armour.',
+      desc: 'Seasoned islanders with bucklers and lead cast to weight. A steady rain at any distance, thin against heavy armour.',
     },
     {
       id: 'staffslingers',
@@ -552,13 +552,12 @@ export const CARTHAGE = book({
       morale: 64,
       run: 4.6,
       range: 130,
-      minRange: 12,
       ammo: 24,
       reload: 6.6,
       mdmg: 20,
       ap: 0.5,
       scatter: 3.2,
-      desc: 'Fist-sized lead hurled from a long staff. It breaks bones through any armour, though slowly, and never close by.',
+      desc: 'Fist-sized lead hurled from a long staff. It breaks bones through any armour, but every throw takes its time.',
     },
 
     // Numidians: they never close unless the enemy is already running.
@@ -778,7 +777,7 @@ export const CARTHAGE = book({
       walk: 3.9,
       run: 9.8,
       mass: 4,
-      desc: 'The household riders of the lion’s brood in gilded scale. They win battles, and are very hard to replace.',
+      desc: "The household riders of the lion's brood in gilded scale. They win battles, and are very hard to replace.",
     },
 
     // Elephants: a new use for each kind, and the last kind no longer turns on its friends.
@@ -881,7 +880,7 @@ export const CARTHAGE = book({
       mdmg: 22,
       scatter: 4,
       traits: ['dread', 'rampage'],
-      desc: 'A crew of marksmen in a wooden tower shoots over everyone’s heads. Slower to charge, and still a danger to friends.',
+      desc: "A crew of marksmen in a wooden tower shoots over everyone's heads. Slower to charge, and still a danger to friends.",
     },
     {
       id: 'armoured',
@@ -1048,7 +1047,7 @@ export const CARTHAGE = book({
       cls: ['infantry', 'cavalry'],
       lines: ['citizens', 'libyan', 'iberian', 'italian', 'horse'],
       add: { atk: 3, dmg: 1, def: -1 },
-      desc: 'Curved blades with an axe’s weight at the tip. Deep cuts, and a guard left open after each.',
+      desc: "Curved blades with an axe's weight at the tip. Deep cuts, and a guard left open after each.",
     },
     {
       id: 'maces',
@@ -1060,8 +1059,8 @@ export const CARTHAGE = book({
       tech: 'drill',
       cls: ['infantry', 'cavalry'],
       lines: ['citizens', 'libyan', 'iberian', 'italian', 'horse'],
-      add: { ap: 0.45 },
-      desc: 'Bronze rams’ heads on short hafts. Made for men in mail, and little better than a club against the rest.',
+      add: { ap: 0.55, atk: -1 },
+      desc: "Bronze rams' heads on short hafts. Made for men in mail, and little better than a club against the rest.",
     },
     {
       id: 'bilbilis',
@@ -1123,7 +1122,7 @@ export const CARTHAGE = book({
       from: ['ash-spears'],
       tech: 'stirrups',
       cls: ['cavalry'],
-      lines: ['horse', 'numidian'],
+      lines: ['horse'],
       add: { charge: 16, dmg: 2, ap: 0.12, def: -3 },
       desc: 'Forged in one piece from point to butt. Terrible in the charge and heavy to fence with.',
     },
@@ -1137,7 +1136,7 @@ export const CARTHAGE = book({
       tech: 'machinery',
       cls: ['spear'],
       add: { vsCav: 8, atk: 3, dmg: 0.6 },
-      desc: 'Long steel heads blessed at the god’s fire, as good against riders as against men.',
+      desc: "Long steel heads blessed at the god's fire, as good against riders as against men.",
     },
     // Slings
     {
@@ -1149,13 +1148,13 @@ export const CARTHAGE = book({
       tech: 'archery',
       cls: ['missile'],
       not: ['javelins'],
-      add: { range: 12 },
+      add: { range: 15 },
       mul: { reload: 1.03 },
       desc: 'Plaited from tough Iberian grass. A longer cord throws farther and turns a little slower.',
     },
     {
       id: 'short-slings',
-      name: 'Close-Work Slings',
+      name: 'Three Slings a Man',
       kind: 'weapon',
       tier: 2,
       line: 'slings',
@@ -1163,9 +1162,9 @@ export const CARTHAGE = book({
       tech: 'writing',
       cls: ['missile'],
       not: ['javelins'],
-      add: { ammo: 6 },
-      mul: { reload: 0.88 },
-      desc: 'Short cords and a full pouch for many quick stones.',
+      add: { range: 16 },
+      mul: { reload: 0.93, scatter: 0.94 },
+      desc: 'One round the head, one round the waist, one in the hand: a cord for every distance.',
     },
     {
       id: 'long-slings',
@@ -1177,7 +1176,7 @@ export const CARTHAGE = book({
       tech: 'mathematics',
       cls: ['missile'],
       not: ['javelins'],
-      add: { range: 28 },
+      add: { range: 34 },
       mul: { scatter: 0.9, reload: 1.05 },
       desc: 'They outrange most bows, for slingers with room to swing and time to aim.',
     },
@@ -1257,11 +1256,11 @@ export const CARTHAGE = book({
       tech: 'masonry',
       cls: ['siege'],
       mul: { reload: 0.9 },
-      desc: 'Shipwrights’ grease on every moving part saves a little time with each shot.',
+      desc: "Shipwrights' grease on every moving part saves a little time with each shot.",
     },
     {
       id: 'hair-springs',
-      name: 'Springs of Women’s Hair',
+      name: "Springs of Women's Hair",
       kind: 'weapon',
       tier: 3,
       line: 'parts',
@@ -1459,7 +1458,7 @@ export const CARTHAGE = book({
       tech: 'machinery',
       cls: ['siege'],
       mul: { mdmg: 1.18, scatter: 0.86 },
-      desc: 'The admiral’s own stock, weighed, polished and packed in straw.',
+      desc: "The admiral's own stock, weighed, polished and packed in straw.",
     },
     // Shields
     {
@@ -1537,7 +1536,7 @@ export const CARTHAGE = book({
       lines: ['citizens', 'libyan', 'iberian', 'italian', 'horse'],
       add: { armor: 15 },
       mul: { walk: 0.94, run: 0.94 },
-      desc: 'A legion’s worth of mail, dried and oiled. Heavy on the march, and worth it in the line.',
+      desc: "A legion's worth of mail, dried and oiled. Heavy on the march, and worth it in the line.",
     },
     {
       id: 'punic-scale',
@@ -1604,7 +1603,7 @@ export const CARTHAGE = book({
       not: ['forest', 'warelephants', 'towers', 'armoured'],
       add: { armor: 13 },
       mul: { walk: 0.98, run: 0.98 },
-      desc: 'Fifteen layers of flax and glue that turn arrows and still let a man run.',
+      desc: 'Many layers of flax and glue that turn arrows and still let a man run.',
     },
     {
       id: 'purple-cloaks',
@@ -1699,7 +1698,7 @@ export const CARTHAGE = book({
       lines: ['elephants'],
       add: { def: 6, atk: 1 },
       mul: { walk: 0.97, run: 0.97 },
-      desc: 'From up here two spearmen can reach anyone who comes for the legs. It sways and slows the beast.',
+      desc: 'From up here the crew can spear anyone who comes for the legs. It sways and slows the beast.',
     },
     {
       id: 'bronze-foreheads',
@@ -1775,7 +1774,7 @@ export const CARTHAGE = book({
       tech: 'banking',
       cls: ['infantry', 'spear', 'missile', 'cavalry'],
       add: { morale: 19, atk: 5, charge: 7 },
-      desc: 'Every man a partner in the venture. They attack as if the enemy’s camp were already theirs.',
+      desc: "Every man a partner in the venture. They attack as if the enemy's camp were already theirs.",
     },
     // Schools
     {
@@ -1815,7 +1814,7 @@ export const CARTHAGE = book({
       not: ['forest', 'warelephants', 'towers', 'armoured'],
       add: { atk: 3, def: 3 },
       mul: { tire: 0.85 },
-      desc: 'Hannibal’s captains teach ten peoples to answer one trumpet.',
+      desc: "Hannibal's captains teach men of every tongue to answer the same trumpet.",
     },
   ],
   banners: [
@@ -1831,7 +1830,7 @@ export const CARTHAGE = book({
     },
     {
       id: 'paymaster',
-      name: 'Paymaster’s Standard',
+      name: "Paymaster's Standard",
       tier: 3,
       tech: 'currency',
       cls: ['infantry', 'spear', 'missile', 'cavalry'],
@@ -1842,7 +1841,7 @@ export const CARTHAGE = book({
     },
     {
       id: 'purple-sail',
-      name: 'Admiral’s Purple Sail',
+      name: "Admiral's Purple Sail",
       tier: 4,
       tech: 'steel',
       cls: ['infantry', 'spear', 'cavalry'],
