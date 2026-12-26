@@ -44,6 +44,22 @@ export function overrun(sim: BattleSim, i: number, u: BUnit, dx: number, dz: num
   });
 }
 
+/** Broken beasts bolt for home through the friends standing in their way: metres sideways for each metre back, towards the nearest. */
+export function boltsAt(sim: BattleSim, u: BUnit): number {
+  const home = u.side === 0 ? 1 : -1;
+  let near = 70,
+    x = 0;
+  for (const f of sim.units) {
+    const ahead = (f.cz - u.cz) * home;
+    if (f.side !== u.side || f === u || f.state !== 'ready' || ahead < 4) continue;
+    const d = sim.gap(u, f);
+    if (d < near) {
+      near = d;
+      x = (f.cx - u.cx) / ahead;
+    }
+  }
+  return Math.max(-1.2, Math.min(1.2, x));
+}
 /** A beast run amok hurts whoever is near it, whichever side he is on. */
 export function trample(sim: BattleSim, i: number, u: BUnit): void {
   const { px, pz, rng } = sim,
@@ -51,7 +67,7 @@ export function trample(sim: BattleSim, i: number, u: BUnit): void {
     z = pz[i];
   sim.around(x, z, (u.def.girth ?? 0.92) + TRAIT.rampage.reach, (j, d) => {
     const e = sim.units[sim.unit[j]];
-    if (e === u || !rng.chance(0.5)) return;
+    if (e === u || !rng.chance(TRAIT.rampage.chance)) return;
     if (e.bulk === 1) {
       sim.stun[j] = rng.range(0.6, 1.2);
       sim.vx[j] = ((px[j] - x) / (d || 1)) * 5;

@@ -24,14 +24,15 @@ export const TRAIT = {
   inspire: { range: 45, morale: 5 },
   horsebane: { range: 35, morale: -8, attack: -6 },
   /**
-   * Once broken: damage to everyone within reach of a beast's body twice a second, friends included, and the
-   * fright it gives every regiment in range.
+   * Once broken: damage, twice a second and by chance, to everyone within reach of a beast's body, friends
+   * included, and the fright it gives its own side. The enemy is glad to see it go. It needs some seconds to turn
+   * and get up speed, so those who broke it are mostly spared.
    */
-  rampage: { reach: 1, damage: 14, range: 30, morale: -10 },
+  rampage: { reach: 0.8, chance: 0.5, damage: 14, after: 2.5, range: 30, morale: -10 },
   /** Attack gained at half strength; it grows with every man lost. */
   frenzy: { attack: 10 },
   /** Will not break before losing this share of its men. */
-  laststand: { losses: 2 / 3 },
+  laststand: { losses: 0.8 },
   /** How much harder it hits gates. */
   siegecraft: { gate: 2.5 },
   /** How much further its shots stray when loosed on the move. */
@@ -57,9 +58,9 @@ export const TRAITS: Record<Trait, { name: string; desc: string }> = {
   },
   rampage: {
     name: 'Rampage',
-    desc: 'When it breaks it tramples whoever is near, friend or enemy, and frightens everyone within 30 m.',
+    desc: 'When it breaks it tramples whoever is near, friend or enemy, and friends within 30 m lose 10 morale.',
   },
   frenzy: { name: 'Frenzy', desc: 'Fights harder as it loses men: 10 more attack at half strength.' },
-  laststand: { name: 'Last stand', desc: 'Never breaks before losing two thirds of its men.' },
+  laststand: { name: 'Last stand', desc: 'Never breaks before losing four fifths of its men.' },
   siegecraft: { name: 'Siegecraft', desc: 'Breaks gates two and a half times as fast.' },
 };

@@ -4,8 +4,9 @@ import { BattleAI } from '../src/battle/ai';
 import { ARMY_BOOKS } from '../src/data/armies';
 import { book, type UnitRow } from '../src/data/armies/kit';
 import { gainOf, gearFor } from '../src/data/gear';
-import { fire, melee, rating } from '../src/data/rating';
+import { fire, melee, rating, TRAIT_WORTH } from '../src/data/rating';
 import { GAIN, STRENGTH } from '../src/data/tiers';
+import type { Trait } from '../src/data/traits';
 import { UNITS, type UnitDef } from '../src/data/units';
 
 const [shard, shards] = [Number(process.argv[2]), Number(process.argv[3])],
@@ -211,6 +212,124 @@ if (cmd === 'kinds')
       `${id.padEnd(16)} rated ${r.toFixed(1).padStart(5)}  head-on ${eq.toFixed(1).padStart(5)}  ratio ${(eq / r).toFixed(2)}  against warband, spearmen, swordsmen, heavy, horsemen, archers: ${g.map((x) => x.toFixed(2)).join(' ')}`,
     );
   });
+
+/** Lines of regiments charge each other head on: what is left of the first, less what is left of the second. */
+function lines(
+  a: string[],
+  b: string[],
+  men: number,
+  fights: number,
+  o: { wooded?: boolean; stand?: boolean } = {},
+): number {
+  let m = 0;
+  for (let i = 0; i < fights; i++) {
+    const swap = i % 2 === 1,
+      army = (l: string[], k: number): SideSetup => ({
+        ...side(l[0], 1),
+        units: l.map((type, j) => ({
+          regId: 1,
+          type,
+          men: Math.round(UNITS[type].men * (j ? 1 : k)),
+          xp: 0,
+        })),
+      });
+    const x = army(a, men),
+      y = army(b, 1),
+      sim = new BattleSim({
+        seed: 900 + (i >> 1) * 29,
+        sides: swap ? [y, x] : [x, y],
+        player: -1,
+        biome: 'grass',
+        hills: false,
+        forest: false,
+        city: null,
+        title: '',
+      });
+    sim.field.h.fill(0);
+    sim.field.wood.fill(o.wooded ? 1 : 0);
+    // The first regiment, whose trait is on trial, stands in the middle.
+    const at = [0, -30, 30];
+    for (const s of [0, 1] as const)
+      sim.units
+        .filter((u) => u.side === s)
+        .forEach((u, j) => sim.teleport(u, at[j], s ? -35 : 35, s ? 0 : Math.PI));
+    sim.start();
+    const waits = (u: BUnit): boolean => !!o.stand && u.side === (swap ? 1 : 0) && sim.time < 12;
+    while (sim.phase !== 'over' && sim.time < 300) {
+      if (sim.tick % 20 === 0)
+        for (const u of sim.units)
+          if (!waits(u) && u.state === 'ready' && u.order.type === 'idle') {
+            const foe = sim.units
+              .filter((o) => o.side !== u.side && o.state === 'ready' && !o.hidden)
+              .sort((p, q) => sim.gap(u, p) - sim.gap(u, q))[0];
+            if (foe) sim.orderAttack(u, foe, true);
+          }
+      sim.step();
+      sim.events.length = 0;
+    }
+    const left = [0, 1].map((s) => {
+      const us = sim.units.filter((u) => u.side === s);
+      return us.reduce((n, u) => n + (u.state === 'ready' ? u.alive / u.men0 : 0), 0) / us.length;
+    });
+    m += ((left[0] - left[1]) * (swap ? -1 : 1)) / fights;
+  }
+  return m;
+}
+/**
+ * node tools/run.mjs traits [care] [trait]: what each trait adds to a regiment, as a share of its strength. The change in the
+ * outcome is compared with that of having a quarter more or fewer men. With care 1 it takes a minute
+ * and errs by 0.05 or so; 4 is good for setting the table by.
+ */
+if (cmd === 'traits') {
+  const wear = (base: string, t: Trait): string => {
+    const id = `${base}+${t}`;
+    UNITS[id] = { ...UNITS[base], id, traits: [...(UNITS[base].traits ?? []), t] };
+    return id;
+  };
+  const care = Number(process.argv[5] ?? 1),
+    mates = ['try-foot', 'try-foot'],
+    three = ['try-foot', ...mates],
+    line =
+      (foes: string[], fights = 16 * care, o = {}) =>
+      (id: string, men: number): number =>
+        lines([id, ...mates], foes, men, fights, o),
+    duel =
+      (foe: string, o = {}, fights = 24 * care) =>
+      (id: string, men: number): number =>
+        lines([id], [foe], men, fights, o),
+    battle = (id: string, men: number): number =>
+      campaignMargin(id, Math.round(UNITS[id].men * men), 6 * care);
+  const trials: [Trait, string, string, (id: string, men: number) => number][] = [
+    ['dread', 'try-foot', 'in a line of three', line(three)],
+    ['inspire', 'try-foot', 'in a line of three', line(three)],
+    ['dauntless', 'try-foot', 'against dread', line([wear('try-foot', 'dread'), ...mates])],
+    ['woodsman', 'try-foot', 'in the woods', line(three, 16 * care, { wooded: true })],
+    ['parthian', 'try-horsebows', 'in battle', battle],
+    ['volley', 'try-pila', 'in a duel', duel('try-foot')],
+    ['volley', 'try-pila', 'in battle', battle],
+    ['braced', 'try-foot', 'standing, Cataphracts', duel('cataphracts', { stand: true })],
+    ['braced', 'try-foot', 'standing, chariots', duel('try-chariots', { stand: true })],
+    ['horsebane', 'try-foot', 'against Cataphracts', duel('cataphracts')],
+    ['horsebane', 'try-foot', 'in line against horse', line(['cataphracts', 'horsemen', 'horsemen'])],
+    ['rampage', 'try-elephants', 'in a line of three', line(three)],
+    ['rampage', 'try-elephants', 'in battle', battle],
+    ['frenzy', 'try-foot', 'in a duel', duel('try-foot')],
+    ['frenzy', 'try-foot', 'in a line of three', line(three)],
+    ['laststand', 'try-foot', 'in a duel', duel('try-foot')],
+    ['laststand', 'try-foot', 'in a line of three', line(three)],
+  ];
+  trials.forEach(([t, base, how, run], i) => {
+    if (process.argv[6] && process.argv[6] !== t) return;
+    if (i % shards !== shard) return;
+    const plain = run(base, 1),
+      slope = (run(base, 1.25) - run(base, 0.75)) / 0.5,
+      gain = run(wear(base, t), 1) - plain;
+    say(
+      i,
+      `${t.padEnd(10)} ${base.padEnd(14)} ${how.padEnd(24)} worth ${(gain / slope).toFixed(2).padStart(5)}  (outcome ${plain.toFixed(2)} ${gain < 0 ? '' : '+'}${gain.toFixed(2)}, slope ${slope.toFixed(2)})  now ${TRAIT_WORTH[t]}`,
+    );
+  });
+}
 
 if (cmd === 'fit') {
   const v = (id: string, base: string, d: Partial<UnitDef>): string => {

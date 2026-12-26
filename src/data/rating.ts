@@ -18,18 +18,25 @@ const FOES = [
   { atk: 41, def: 41, armor: 54, dmg: 9, ap: 0.28 },
 ];
 
+/**
+ * Share of its strength each trait adds, measured with `node tools/run.mjs traits`. What helps only against some
+ * enemies or on some ground counts for the part of its battles in which a regiment is likely to meet them.
+ */
 export const TRAIT_WORTH: Record<Trait, number> = {
-  dread: 0.07,
-  inspire: 0.06,
+  dread: 0.08,
+  inspire: 0.04,
   dauntless: 0.02,
-  woodsman: 0.03,
-  parthian: 0.12,
-  volley: 0.02,
-  braced: 0.04,
-  horsebane: 0.05,
-  rampage: -0.05,
-  frenzy: 0.07,
-  laststand: 0.09,
+  woodsman: 0.02,
+  parthian: 0.04,
+  // Most of this is the missiles themselves: thrown to the last one before every fight, they do more than `fire`
+  // makes of so small a supply.
+  volley: 0.2,
+  braced: 0.03,
+  horsebane: 0.04,
+  // It tramples as many enemies as friends.
+  rampage: 0,
+  frenzy: 0.11,
+  laststand: 0.06,
   siegecraft: 0.02,
 };
 

@@ -24,7 +24,8 @@ export function updateAuras(sim: BattleSim): void {
       const a = b.banner?.aura,
         d = sim.gap(u, b),
         near = (t: { range: number }): boolean => d <= t.range;
-      if (b !== u && amok(b) && near(TRAIT.rampage)) dread = Math.min(dread, TRAIT.rampage.morale);
+      if (b !== u && b.side === u.side && amok(b) && near(TRAIT.rampage))
+        dread = Math.min(dread, TRAIT.rampage.morale);
       if (b.side !== u.side) {
         if (b.state !== 'ready' || b.hidden) continue;
         if (a && near(a)) dread = Math.min(dread, a.foes ?? 0);

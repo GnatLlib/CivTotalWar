@@ -4,7 +4,7 @@ import { bannerOf, equipped, gearOf, type Banner, type Gear } from '../data/gear
 import { TRAIT } from '../data/traits';
 import { UNITS, type UnitDef } from '../data/units';
 import { updateAuras } from './auras';
-import { BEAST, driveTime, keepApart, overrun, trample } from './beasts';
+import { BEAST, boltsAt, driveTime, keepApart, overrun, trample } from './beasts';
 import { FIELD_D, FIELD_W, Field } from './field';
 import {
   ARROW,
@@ -1023,7 +1023,8 @@ export class BattleSim {
       turn = (big ? 2.5 : cav ? 5 : siege ? 1 : 9) * DT,
       extra = 1.6 * extraGirth(d),
       room = big ? 5.2 - extra : 4.2,
-      wild = routing && amok(u);
+      wild = routing && amok(u),
+      swerve = wild ? boltsAt(this, u) : 0;
     let lag = 0,
       k = 0;
 
@@ -1052,7 +1053,7 @@ export class BattleSim {
       }
       if (routing) {
         const ez = u.side === 0 ? FIELD_D / 2 + 6 : -FIELD_D / 2 - 6;
-        this.steer(x, z, x + (x - u.cx) * 0.2, ez, sally, this.sv, room);
+        this.steer(x, z, x + (x - u.cx) * 0.2 + swerve * Math.abs(ez - z), ez, sally, this.sv, room);
         wx = this.sv.x - x;
         wz = this.sv.z - z;
         cap = d.run * 1.08 * (1 - 0.2 * u.fatigue);
@@ -1062,12 +1063,12 @@ export class BattleSim {
         if (wild) {
           // Each beast weaves its own way through whoever is there.
           if (!this.sv.via) {
-            const a = 1.1 * Math.sin(this.time * 0.9 + i * 2.4),
+            const a = 0.6 * Math.sin(this.time * 0.9 + i * 2.4),
               ax = wx * Math.cos(a) + wz * Math.sin(a);
             wz = wz * Math.cos(a) - wx * Math.sin(a);
             wx = ax;
           }
-          if ((this.tick + i) % 10 === 0) trample(this, i, u);
+          if (u.routT > TRAIT.rampage.after && (this.tick + i) % 10 === 0) trample(this, i, u);
         }
         look = angleTo(wx, wz);
         if (Math.abs(z) > FIELD_D / 2 - 3 && z > 0 === (u.side === 0)) {
