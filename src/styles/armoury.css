@@ -1,0 +1,235 @@
+/* The armoury, and how the campaign marks what a regiment carries. */
+.better {
+  color: var(--patina);
+}
+.worse {
+  color: #ffb29f;
+}
+.trait {
+  color: var(--gold);
+}
+.effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-size: 13.5px;
+}
+.carried {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--gold);
+}
+
+.modal.armoury {
+  width: min(1040px, 100%);
+  height: min(760px, 100%);
+}
+.armoury .body {
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+.ar-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 18px;
+}
+.ar-said {
+  margin-left: 14px;
+  font-size: 15px;
+  color: var(--patina);
+}
+.ar-main {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+}
+.ar-list,
+.ar-detail {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the focus ring, which the scrolling box would cut off. */
+  padding: 3px;
+}
+.ar-list {
+  gap: 4px;
+}
+.ar-detail {
+  gap: 13px;
+  padding-right: 10px;
+}
+.ar-reg {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 9px;
+  align-items: center;
+  padding: 6px 10px;
+  text-align: left;
+  line-height: 1.2;
+  background: var(--ink-2);
+  border: 1px solid transparent;
+  border-left: 3px solid var(--c);
+  border-radius: 3px;
+}
+.ar-reg small {
+  grid-column: 2;
+  color: var(--dim);
+}
+.ar-reg .carried {
+  grid-area: 1 / 3 / 3;
+  font-size: 15px;
+}
+.ar-reg:hover {
+  background: var(--ink-3);
+}
+.ar-reg.on {
+  background: var(--ink-3);
+  border-color: var(--brass);
+}
+.ar-head {
+  display: flex;
+  gap: 14px;
+}
+.ar-head h3 {
+  font-size: 23px;
+}
+.ar-pic {
+  flex: none;
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 34px;
+  color: var(--dim);
+  background: linear-gradient(#4d6878, #263a47);
+  border-radius: 3px;
+}
+.ar-pic img {
+  width: 100%;
+  height: 100%;
+}
+.ar-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px 10px;
+  margin: 0;
+  padding: 10px 12px;
+  background: #0c151c99;
+  border-radius: 3px;
+}
+.ar-stats dt {
+  font-size: 13px;
+  color: var(--dim);
+}
+.ar-stats dd {
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ar-carries {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ar-carries li {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+.ar-carries i {
+  color: var(--gold);
+}
+.ar-carries .link {
+  margin-left: auto;
+}
+.ar-detail h4 {
+  margin: 0;
+  font: 400 18px var(--display);
+}
+.ar-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 7px;
+}
+.ar-opt {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 2px 8px;
+  padding: 8px 10px;
+  text-align: left;
+  line-height: 1.25;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.ar-opt .effects,
+.ar-opt small {
+  grid-column: 2 / -1;
+}
+.ar-opt .why {
+  margin-left: 0;
+}
+.ar-opt .price {
+  align-self: start;
+}
+.ar-opt .price .ic {
+  color: var(--gold);
+}
+.ar-desc,
+.ar-note {
+  font-size: 13.5px;
+  color: var(--dim);
+}
+.ar-note {
+  color: var(--bone);
+}
+.ar-opt:hover {
+  background: var(--ink-3);
+  border-color: var(--patina);
+}
+.ar-opt[aria-disabled] {
+  cursor: not-allowed;
+  background: none;
+  border-color: var(--ink-3);
+}
+.ar-opt[aria-disabled] > :not(.why) {
+  opacity: 0.62;
+}
+.ar-old {
+  justify-self: start;
+}
+
+@media (max-width: 860px) {
+  .modal-wrap:has(.armoury) {
+    padding: 6px;
+  }
+  .modal.armoury {
+    height: 100%;
+  }
+  .armoury .body {
+    padding: 12px;
+  }
+  .ar-main {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ar-opts {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .ar-main {
+    grid-template: minmax(0, 28%) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+}

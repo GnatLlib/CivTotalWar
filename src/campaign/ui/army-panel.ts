@@ -1,14 +1,18 @@
 /** The selected army: its regiments and what they can do. */
 
 import { audio } from '../../audio';
+import { equipped } from '../../data/gear';
 import { ARMY_CAP, UNITS } from '../../data/units';
 import { h, hex, tooltip } from '../../ui/dom';
 import { unitIcon } from '../../ui/icons';
 import { ask } from '../../ui/modal';
 import { armyMen, atSea, atWar, canFound, cityAt, civOf, foundCity, log, maxMp, removeArmy } from '../rules';
 import type { Army } from '../types';
+import { openArmoury } from './armoury';
 import type { CampaignUi } from './context';
 import { panelHead, n1 } from './format';
+import { armouryOff, carriedBy } from './regiment-facts';
+import { carriedIcons, regimentTip } from './regiment-view';
 import { shipIcon } from './sea';
 
 export function armyPanel(ui: CampaignUi, a: Army): void {
@@ -70,13 +74,14 @@ export function armyPanel(ui: CampaignUi, a: Army): void {
   }
   const gen = a.general;
   const cards = a.regs.map((r) => {
-    const d = UNITS[r.type];
+    const d = UNITS[r.type],
+      carried = carriedBy(r.type, r);
     const el = h(
       'button.ucard',
       {
         style: `--c:${hex(civ.color)}`,
         'aria-pressed': ui.picked.has(r.id),
-        'aria-label': `${d.name}, ${r.men} men`,
+        'aria-label': `${d.name}, ${r.men} men${carried.length ? `, carries ${carried.map((g) => g.name).join(', ')}` : ''}`,
         onclick: () => {
           if (!mine) return;
           if (ui.picked.has(r.id)) ui.picked.delete(r.id);
@@ -89,18 +94,12 @@ export function armyPanel(ui: CampaignUi, a: Army): void {
       h('span.num.men', {}, r.men),
       h('span.bar', {}, h('i', { style: `transform:scaleX(${r.men / d.men})` })),
       r.xp >= 1 ? h('span.xp', {}, '›'.repeat(Math.min(3, Math.ceil(r.xp / 3)))) : null,
+      carriedIcons(carried),
     );
     el.classList.toggle('on', ui.picked.has(r.id));
-    return tooltip(el, () => [
-      h('b', {}, d.name),
-      h('div', {}, d.desc),
-      h(
-        'div.num',
-        {},
-        `Attack ${d.atk} · Defence ${d.def} · Armour ${d.armor}${d.range ? ` · Range ${d.range}` : ''}`,
-      ),
-      h('div.num', {}, `Upkeep ${d.upkeep} · Experience ${Math.floor(r.xp)}`),
-    ]);
+    return tooltip(el, () =>
+      regimentTip(equipped(r.type, r), carried, [`Upkeep ${d.upkeep} · Experience ${Math.floor(r.xp)}`]),
+    );
   });
   const c = cityAt(s, a.tile);
   ui.side.replaceChildren(
@@ -140,6 +139,7 @@ export function armyPanel(ui: CampaignUi, a: Army): void {
                 })
               : null,
             ui.picked.size ? act('Disband picked', '', () => void disband(ui, a)) : null,
+            act('Armoury', 'R', () => openArmoury(ui, a), { off: armouryOff(s, a) }),
             c && c.owner === 0 ? act('Open city', 'C', () => ui.select({ kind: 'city', id: c.id })) : null,
           ),
         ]

@@ -31,6 +31,8 @@ export interface CampaignUi {
   readonly over: boolean;
   /** City panel tab. */
   tab: 'unit' | 'building';
+  /** Whether the city panel lists regiments that a stronger one has replaced. */
+  showOlder: boolean;
   adviceOff: boolean;
   select(sel: Sel, focus?: boolean): void;
   /** Redraw every panel from the state. Call after changing it. */

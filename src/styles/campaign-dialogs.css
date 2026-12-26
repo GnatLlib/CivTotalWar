@@ -49,6 +49,9 @@
 .army-col li b {
   margin-left: auto;
 }
+.army-col .carried {
+  flex-wrap: wrap;
+}
 .powerbar {
   height: 12px;
   background: var(--b);
@@ -162,8 +165,35 @@ button.tech span {
   margin-top: 3px;
 }
 button.tech small {
+  display: flex;
+  justify-content: space-between;
   margin-top: auto;
   font-size: 13px;
+}
+button.tech .tech-army {
+  display: flex;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--gold);
+}
+button.tech .tech-army .ic {
+  margin-right: 2px;
+}
+.tech-list {
+  margin-top: 5px;
+}
+.tech-list > div {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  line-height: 1.25;
+}
+.tech-list b {
+  font-weight: 500;
+}
+.tech-list small {
+  color: var(--dim);
 }
 button.tech.done {
   background: #1f463f;
@@ -184,6 +214,7 @@ button.tech.now {
 }
 button.tech.locked {
   opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @media (max-width: 720px) {

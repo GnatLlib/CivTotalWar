@@ -2,12 +2,15 @@
 
 import { audio } from '../../audio';
 import type { BattleOutcome, BattleSetup } from '../../battle/types';
+import type { Banner, Gear } from '../../data/gear';
 import { UNITS } from '../../data/units';
 import { h, hex } from '../../ui/dom';
 import { unitIcon } from '../../ui/icons';
 import { modal } from '../../ui/modal';
 import { odds } from '../encounter';
 import type { CampaignUi } from './context';
+import { carriedBy } from './regiment-facts';
+import { carriedIcons } from './regiment-view';
 
 export function preBattle(
   ui: CampaignUi,
@@ -30,9 +33,10 @@ export function preBattle(
   audio.play('horn', 0.7);
   const col = (i: 0 | 1): HTMLElement => {
     const sd = setup.sides[i],
-      groups = new Map<string, { n: number; men: number }>();
+      groups = new Map<string, { n: number; men: number; carried: Set<Gear | Banner> }>();
     for (const u of sd.units) {
-      const g = groups.get(u.type) ?? { n: 0, men: 0 };
+      const g = groups.get(u.type) ?? { n: 0, men: 0, carried: new Set() };
+      for (const x of carriedBy(u.type, u)) g.carried.add(x);
       g.n++;
       g.men += u.men;
       groups.set(u.type, g);
@@ -51,6 +55,7 @@ export function preBattle(
             {},
             h('span', { html: unitIcon(t) }),
             h('span', {}, `${g.n > 1 ? `${g.n} × ` : ''}${UNITS[t].name}`),
+            carriedIcons([...g.carried]),
             h('b.num', {}, g.men),
           ),
         ),

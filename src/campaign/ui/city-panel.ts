@@ -4,26 +4,27 @@ import { audio } from '../../audio';
 import { clamp } from '../../core/noise';
 import { BUILDING } from '../../data/buildings';
 import { h, tooltip } from '../../ui/dom';
+import { CLASS_NAME } from '../../ui/faction-facts';
 import { icon, unitIcon } from '../../ui/icons';
 import {
   armyAt,
   atWar,
   availableBuildings,
-  availableUnits,
   buyCost,
   buyItem,
   cityReport,
   civOf,
-  hasResource,
   itemCost,
   itemName,
   militia,
   SETTLER_COST,
-  unitCost,
 } from '../rules';
 import type { City, QueueItem } from '../types';
 import type { CampaignUi } from './context';
+import { openArmoury } from './armoury';
 import { panelHead, n1 } from './format';
+import { armouryOff, CLASSES, recruits } from './regiment-facts';
+import { regimentTip } from './regiment-view';
 
 export function cityPanel(ui: CampaignUi, c: City): void {
   const s = ui.s,
@@ -96,41 +97,93 @@ export function cityPanel(ui: CampaignUi, c: City): void {
     ui.view.refresh();
     ui.refresh();
   };
-  const item = (q: QueueItem, ic: string, price: number, desc: string, warn = ''): HTMLElement =>
+  const item = (
+    q: QueueItem,
+    ic: string,
+    price: number,
+    tip: () => (Node | string | null)[],
+    warn = '',
+    off = false,
+  ): HTMLElement =>
     tooltip(
       h(
         'button.build',
-        { onclick: (e: MouseEvent) => add(q, e), class: it && it.id === q.id ? 'on' : '' },
+        {
+          onclick: (e: MouseEvent) => (off ? ui.toast(`${itemName(q)}: ${warn}.`) : add(q, e)),
+          class: it && it.id === q.id ? 'on' : '',
+          'aria-disabled': off ? 'true' : undefined,
+        },
         h('span', { html: ic }),
-        h('b', {}, itemName(q)),
-        warn ? h('em', {}, warn) : null,
-        h('small.num', {}, turns(price - (c.queue.length ? 0 : c.prod))),
+        h('span.what', {}, h('b', {}, itemName(q)), warn ? h('em', {}, warn) : null),
+        off ? null : h('small.num', {}, turns(price - (c.queue.length ? 0 : c.prod))),
       ),
-      () => [h('b', {}, itemName(q)), h('div', {}, desc), h('div.num', {}, `${price} production`)],
+      tip,
     );
+  const plain = (q: QueueItem, ic: string, price: number, desc: string, warn = ''): HTMLElement =>
+    item(
+      q,
+      ic,
+      price,
+      () => [h('b', {}, itemName(q)), h('div', {}, desc), h('div.num', {}, `${price} production`)],
+      warn,
+    );
+  /** Regiments class by class, the outdated ones folded away unless one is in production. */
+  const regiments = (): HTMLElement[] => {
+    const all = recruits(s, c),
+      older = all.filter((x) => x.outdated && x.def.id !== it?.id),
+      shown = all.filter((x) => ui.showOlder || !older.includes(x));
+    return [
+      ...CLASSES.map((cls) => shown.filter((x) => x.def.cls === cls))
+        .filter((l) => l.length)
+        .map((l) =>
+          h(
+            'div.buildgroup',
+            { role: 'group', 'aria-label': CLASS_NAME[l[0].def.cls] },
+            ...l.map(({ def, cost: price, why, short }) =>
+              item(
+                { kind: 'unit', id: def.id },
+                unitIcon(def.id),
+                price,
+                () => regimentTip(def, [], [`${price} production · Upkeep ${def.upkeep}`]),
+                why || (short ? `no ${short}: +50%` : ''),
+                !!why,
+              ),
+            ),
+          ),
+        ),
+      ...(older.length
+        ? [
+            h(
+              'button.link.older',
+              {
+                'aria-expanded': ui.showOlder ? 'true' : 'false',
+                onclick: () => {
+                  ui.showOlder = !ui.showOlder;
+                  audio.play('click');
+                  ui.renderSide();
+                },
+              },
+              ui.showOlder ? 'Hide older regiments' : `Show older regiments (${older.length})`,
+            ),
+          ]
+        : []),
+    ];
+  };
   const list =
     ui.tab === 'unit'
       ? [
-          item(
+          plain(
             { kind: 'unit', id: 'settler' },
             icon('settler'),
             SETTLER_COST,
             'Founds a new city. Uses 1 population.',
             c.pop < 2 ? 'needs 2 pop' : '',
           ),
-          item({ kind: 'unit', id: 'scout' }, icon('scout'), 18, 'Fast explorer.'),
-          ...availableUnits(s, 0).map((d) =>
-            item(
-              { kind: 'unit', id: d.id },
-              unitIcon(d.id),
-              unitCost(s, c, d),
-              `${d.desc} Attack ${d.atk}, defence ${d.def}, armour ${d.armor}${d.range ? `, range ${d.range}` : ''}. Upkeep ${d.upkeep}.`,
-              d.needs && !hasResource(s, 0, d.needs) ? `no ${d.needs}: +50%` : '',
-            ),
-          ),
+          plain({ kind: 'unit', id: 'scout' }, icon('scout'), 18, 'Fast explorer.'),
+          ...regiments(),
         ]
       : availableBuildings(s, c).map((b) =>
-          item(
+          plain(
             { kind: 'building', id: b.id },
             icon(b.id === 'walls' ? 'wall' : 'building'),
             b.cost,
@@ -255,6 +308,12 @@ export function cityPanel(ui: CampaignUi, c: City): void {
             'button.plain',
             { onclick: () => ui.select({ kind: 'army', id: ga.id }) },
             `Garrison: ${ga.regs.length} regiments`,
+          ),
+          h(
+            'button.plain',
+            { onclick: () => openArmoury(ui, ga), disabled: !!armouryOff(s, ga) },
+            'Armoury',
+            h('kbd', {}, 'R'),
           ),
         )
       : '',

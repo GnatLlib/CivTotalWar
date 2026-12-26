@@ -223,6 +223,11 @@ export function howToPlay(): void {
           h(
             'p',
             {},
+            'Each nation raises regiments of its own. In your cities, for gold, an army can visit the armoury: better weapons and armour, a banner, or retraining into the next regiment of the tree, which keeps its experience but ends its move.',
+          ),
+          h(
+            'p',
+            {},
             'Pottery lets your people sail. March onto a coast to board ships, and onto a shore to land; either ends the move. Mathematics opens the ocean.',
           ),
           keys([
@@ -232,6 +237,8 @@ export function howToPlay(): void {
             ['N', 'Next idle army'],
             ['Space', 'Hold here'],
             ['B', 'Found city'],
+            ['C', 'Open the city an army stands in'],
+            ['R', 'Armoury: equip and retrain'],
             ['T', 'Research'],
             ['G', 'Hex grid'],
           ]),
