@@ -107,7 +107,15 @@ export function buildSetup(s: GameState, e: Encounter): BattleSetup {
       units: UnitSetup[] = [];
     for (const a of main ? [main, ...help] : help)
       for (const r of a.regs)
-        if (units.length < BATTLE_CAP) units.push({ regId: r.id, type: r.type, men: r.men, xp: r.xp });
+        if (units.length < BATTLE_CAP)
+          units.push({
+            regId: r.id,
+            type: r.type,
+            men: r.men,
+            xp: r.xp,
+            ...(r.equipment?.length && { equipment: [...r.equipment] }),
+            ...(r.banner && { banner: r.banner }),
+          });
     if (city) {
       for (let i = 0; i < militia(city) && units.length < BATTLE_CAP; i++) {
         const men = Math.round(UNITS.militia.men * city.guard);
@@ -170,7 +178,7 @@ export function odds(setup: BattleSetup): [number, number] {
     return p * (1 + sd.mods.morale * 0.005) * (sd.mods.armorMul > 1 ? 1.05 : 1);
   };
   let d = pow(1);
-  if (setup.city?.walls) d *= setup.sides[0].units.some((u) => u.type === 'catapults') ? 1.3 : 1.55;
+  if (setup.city?.walls) d *= setup.sides[0].units.some((u) => UNITS[u.type].cls === 'siege') ? 1.3 : 1.55;
   else if (setup.city) d *= 1.1;
   else d *= (setup.hills ? 1.15 : 1) * (setup.forest ? 1.08 : 1);
   return [pow(0), d];
