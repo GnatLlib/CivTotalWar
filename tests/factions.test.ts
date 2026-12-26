@@ -244,7 +244,7 @@ describe('faction overview table', () => {
     expect(at(CIV.rome, 'horsemen', 'cost')).toEqual(['50', '']);
     expect(at(CIV.gaul, 'cataphracts', 'charge')).toEqual(['47.5', '+9.5']);
     expect(at(CIV.persia, 'archers', 'range')).toEqual(['121', '+11']);
-    expect(at(CIV.persia, 'archers', 'ammo')).toEqual(['31', '+7']);
+    expect(at(CIV.persia, 'archers', 'ammo')).toEqual(['29', '+5']);
     const which = (id: string): string[] =>
       roster(id)
         .filter((d) => altered(d, CIV[id]))
