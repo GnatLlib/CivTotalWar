@@ -44,7 +44,7 @@ export const CIVS: CivDef[] = [
     aggression: 1.1,
     perk: 'Foot regiments cost 15% less',
     about:
-      'Rome raises more foot soldiers for the same effort. Infantry, spears and archers all come cheaper; cavalry and catapults do not.',
+      'Rome raises more foot soldiers for the same effort. Infantry, spears and archers all come cheaper; cavalry and siege engines do not.',
     bonus: { footDiscount: 0.15 },
     cities: [
       'Roma',
