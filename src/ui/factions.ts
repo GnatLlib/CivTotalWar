@@ -278,7 +278,11 @@ export function factionOverview(): void {
           'The figures are for a fresh regiment. Experience and a good general add to them, and so do these, for every nation:',
         ),
         h('dl', {}, ...HELPERS.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-        h('p', {}, 'Nation bonuses belong to the campaign. Quick battles are fought without them.'),
+        h(
+          'p',
+          {},
+          'Quick battles count the bonuses that matter in a fight: morale, charge, range and ammunition.',
+        ),
       ),
     ],
     actions: [{ label: 'Close', primary: true }],

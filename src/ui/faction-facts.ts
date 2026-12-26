@@ -173,8 +173,9 @@ function peak(st: Stat): number {
   }
   return p;
 }
-export function cell(st: Stat, d: UnitDef, civ: CivDef): Cell {
-  const value = st.get(fielded(d, civ)),
+/** `mine` is the regiment as it stands, if more than its nation sets it apart. */
+export function cell(st: Stat, d: UnitDef, civ: CivDef, mine = fielded(d, civ)): Cell {
+  const value = st.get(mine),
     plain = st.get(d);
   if (value === null || plain === null) return { value: null, text: '–', delta: '', share: 0 };
   const diff = round1(value - plain);

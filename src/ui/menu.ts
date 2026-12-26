@@ -1,15 +1,15 @@
 import { audio } from '../audio';
 import { volumeControls } from '../audio/controls';
-import { NO_MODS, type BattleSetup, type SideSetup } from '../battle/types';
+import type { BattleSetup } from '../battle/types';
 import type { Difficulty, NewGame } from '../campaign/types';
 import { CIVS, CIV } from '../data/civs';
-import { UNITS } from '../data/units';
 import { load } from '../save';
 import type { GameState } from '../campaign/types';
 import { h, hex, onColor } from './dom';
 import { factionOverview } from './factions';
 import { icon } from './icons';
 import { modal } from './modal';
+import { quickBattle } from './quick-battle';
 
 export interface MenuHost {
   start(o: NewGame): void;
@@ -90,7 +90,7 @@ export function mainMenu(host: MenuHost): () => void {
             h('small', {}, `${CIV[manual.factions[0].civ].name}, turn ${manual.turn}`),
           )
         : null,
-      h('button.plain', { onclick: go(() => quickBattle(host)) }, 'Quick battle'),
+      h('button.plain', { onclick: go(() => quickBattle(host.quick)) }, 'Quick battle'),
       h('button.plain', { onclick: go(factionOverview) }, 'Faction overview'),
       h('button.plain', { onclick: go(howToPlay) }, 'How to play'),
       volumeControls(),
@@ -197,152 +197,6 @@ function newCampaign(host: MenuHost): void {
         },
       },
     ],
-  });
-}
-
-const ROSTER: Record<string, string[]> = {
-  early: [
-    'warband',
-    'warband',
-    'warband',
-    'spearmen',
-    'spearmen',
-    'spearmen',
-    'archers',
-    'archers',
-    'horsemen',
-  ],
-  classical: [
-    'swordsmen',
-    'swordsmen',
-    'swordsmen',
-    'spearmen',
-    'spearmen',
-    'spearmen',
-    'archers',
-    'archers',
-    'archers',
-    'horsemen',
-    'horsemen',
-    'catapults',
-  ],
-  late: [
-    'heavy',
-    'heavy',
-    'heavy',
-    'heavy',
-    'pikemen',
-    'pikemen',
-    'pikemen',
-    'swordsmen',
-    'swordsmen',
-    'crossbows',
-    'crossbows',
-    'crossbows',
-    'archers',
-    'cataphracts',
-    'cataphracts',
-    'horsemen',
-    'catapults',
-    'catapults',
-  ],
-};
-export function quickSetup(o: {
-  era: string;
-  place: string;
-  odds: string;
-  civ?: string;
-  foe?: string;
-}): BattleSetup {
-  let id = 1;
-  const mk = (civ: string, list: string[], level: number): SideSetup => ({
-    faction: 0,
-    civ,
-    name: CIV[civ].name,
-    color: CIV[civ].color,
-    accent: CIV[civ].accent,
-    general: { name: CIV[civ].generals[0], level },
-    units: list.map((type) => ({ regId: id++, type, men: UNITS[type].men, xp: 0 })),
-    mods: { ...NO_MODS },
-  });
-  const list = ROSTER[o.era],
-    extra = o.odds === 'hard' ? list.slice(0, Math.ceil(list.length / 4)) : [],
-    less = o.odds === 'easy' ? Math.ceil(list.length / 4) : 0;
-  const siege = o.place === 'storm' || o.place === 'hold';
-  const mine = mk(
-    o.civ ?? 'rome',
-    siege && o.place === 'storm' && !list.includes('catapults') ? [...list, 'catapults'] : list,
-    2,
-  );
-  const foe = mk(o.foe ?? 'carthage', [...list.slice(0, list.length - less), ...extra].slice(0, 18), 2);
-  if (siege) {
-    const d = o.place === 'storm' ? foe : mine;
-    d.units = d.units.filter((_, i) => i % 5 !== 4);
-    d.units.push(...[-1, -2, -3].map((regId) => ({ regId, type: 'militia', men: 60, xp: 0 })));
-  }
-  const att = o.place !== 'hold';
-  return {
-    seed: Math.floor(Math.random() * 1e9),
-    sides: att ? [mine, foe] : [foe, mine],
-    player: att ? 0 : 1,
-    biome: o.place === 'forest' ? 'grass' : 'plains',
-    hills: o.place === 'hills',
-    forest: o.place === 'forest',
-    city: siege ? { name: att ? 'Carthago' : 'Roma', walls: true, pop: 8 } : null,
-    title: siege ? (att ? 'Storming Carthago' : 'The defence of Roma') : 'Quick battle',
-  };
-}
-function quickBattle(host: MenuHost): void {
-  const o = { era: 'classical', place: 'open', odds: 'even' };
-  modal({
-    title: 'Quick battle',
-    cls: 'newgame',
-    closable: true,
-    body: [
-      h(
-        'div.fields',
-        {},
-        pickers(
-          'Armies',
-          [
-            ['early', 'Early'],
-            ['classical', 'Classical'],
-            ['late', 'Late'],
-          ],
-          o.era,
-          (v) => {
-            o.era = v;
-          },
-        ),
-        pickers(
-          'Battlefield',
-          [
-            ['open', 'Plains'],
-            ['hills', 'Hills'],
-            ['forest', 'Forest'],
-            ['storm', 'Storm a city'],
-            ['hold', 'Hold a city'],
-          ],
-          o.place,
-          (v) => {
-            o.place = v;
-          },
-        ),
-        pickers(
-          'Enemy',
-          [
-            ['easy', 'Weaker'],
-            ['even', 'Equal'],
-            ['hard', 'Stronger'],
-          ],
-          o.odds,
-          (v) => {
-            o.odds = v;
-          },
-        ),
-      ),
-    ],
-    actions: [{ label: 'To battle', primary: true, run: () => host.quick(quickSetup(o)) }],
   });
 }
 
