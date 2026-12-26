@@ -748,7 +748,7 @@ export const PERSIA = book({
       },
       hp: 46,
       atk: 42,
-      def: 37,
+      def: 36,
       armor: 68,
       dmg: 11,
       ap: 0.4,
@@ -759,8 +759,7 @@ export const PERSIA = book({
       reach: 2.9,
       interval: 1.7,
       mass: 4.8,
-      tire: 1.15,
-      desc: 'Masked lancers with steel to the neck. Nothing meets them head on, but they are slow and soon winded.',
+      desc: 'Masked lancers with steel to the neck. Nothing meets them head on, but they are slow to start again.',
     },
 
     // Camels of Bactria
