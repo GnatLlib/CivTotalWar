@@ -91,6 +91,15 @@ export const FIGURES: Stat[] = [
   },
   stat('upkeep'),
 ];
+/** What a regiment is counted in. */
+export const countedIn = (d: UnitDef): string =>
+  d.cls === 'siege'
+    ? 'engines'
+    : d.look?.mount === 'elephant'
+      ? 'elephants'
+      : d.look?.mount === 'chariot'
+        ? 'chariots'
+        : 'men';
 const round1 = (v: number): number => Math.round(v * 10) / 10;
 export const figure = (st: Stat, d: UnitDef): string | null => {
   const v = st.get(d);

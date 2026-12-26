@@ -11,7 +11,7 @@ import type { Army } from '../types';
 import { openArmoury } from './armoury';
 import type { CampaignUi } from './context';
 import { panelHead, n1 } from './format';
-import { armouryOff, carriedBy } from './regiment-facts';
+import { armouryOff, carriedBy, countedIn } from './regiment-facts';
 import { carriedIcons, regimentTip } from './regiment-view';
 import { shipIcon } from './sea';
 
@@ -81,7 +81,7 @@ export function armyPanel(ui: CampaignUi, a: Army): void {
       {
         style: `--c:${hex(civ.color)}`,
         'aria-pressed': ui.picked.has(r.id),
-        'aria-label': `${d.name}, ${r.men} men${carried.length ? `, carries ${carried.map((g) => g.name).join(', ')}` : ''}`,
+        'aria-label': `${d.name}, ${r.men} ${countedIn(d)}${carried.length ? `, carries ${carried.map((g) => g.name).join(', ')}` : ''}`,
         onclick: () => {
           if (!mine) return;
           if (ui.picked.has(r.id)) ui.picked.delete(r.id);

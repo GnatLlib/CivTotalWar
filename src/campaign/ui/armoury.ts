@@ -29,6 +29,7 @@ import {
   armouryOff,
   carriedBy,
   changes,
+  countedIn,
   figure,
   FIGURES,
   KINDS,
@@ -287,7 +288,11 @@ export function openArmoury(ui: CampaignUi, a: Army): void {
           'div',
           {},
           h('h3', {}, d.name),
-          h('p.hint.num', {}, `${CLASS_NAME[d.cls]} · ${r.men} of ${d.men} men · ${experience(r)}`),
+          h(
+            'p.hint.num',
+            {},
+            `${CLASS_NAME[d.cls]} · ${r.men} of ${d.men} ${countedIn(d)} · ${experience(r)}`,
+          ),
           h('p', {}, d.desc),
           ...(d.traits ?? []).map((t) =>
             h('p.hint', {}, h('b.trait', {}, `${TRAITS[t].name}: `), TRAITS[t].desc),

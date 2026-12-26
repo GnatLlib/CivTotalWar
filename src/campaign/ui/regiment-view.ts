@@ -8,6 +8,7 @@ import { CLASS_NAME } from '../../ui/faction-facts';
 import { effects, iconOf, type Effect } from '../../ui/gear-facts';
 import { icon } from '../../ui/icons';
 import { n1 } from './format';
+import { countedIn } from './regiment-facts';
 
 /** A tooltip that keyboard users get as well, when the control has the focus. */
 export function tipped<T extends HTMLElement>(el: T, body: () => (Node | string | null)[]): T {
@@ -43,7 +44,7 @@ export function figureLines(d: UnitDef): string[] {
 /** Everything about a regiment, for a tooltip. `last` are lines such as its price. */
 export const regimentTip = (d: UnitDef, carried: (Gear | Banner)[], last: string[]): (Node | null)[] => [
   h('b', {}, d.name),
-  h('div.sub', {}, `${CLASS_NAME[d.cls]} · ${d.men} ${d.cls === 'siege' ? 'engines' : 'men'}`),
+  h('div.sub', {}, `${CLASS_NAME[d.cls]} · ${d.men} ${countedIn(d)}`),
   h('div', {}, d.desc),
   ...figureLines(d).map((t) => h('div.num', {}, t)),
   ...(d.traits ?? []).map((t) => h('div', {}, h('b.trait', {}, `${TRAITS[t].name}: `), TRAITS[t].desc)),
