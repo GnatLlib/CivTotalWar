@@ -1,3 +1,21 @@
+/** What sets a nation apart. The rules read these, so changing one changes the game. */
+export interface CivBonus {
+  /** Share taken off the production cost of foot regiments: infantry, spears and missiles. */
+  footDiscount?: number;
+  /** Percent added to the gold of every city. */
+  goldPct?: number;
+  /** Extra food in every city. */
+  food?: number;
+  /** Extra morale for every regiment. */
+  morale?: number;
+  chargeMul?: number;
+  /** Range and ammunition apply to everything that shoots, catapults included. */
+  rangeMul?: number;
+  ammoMul?: number;
+  /** Forests cost armies no extra movement. */
+  forestMarch?: boolean;
+}
+
 export interface CivDef {
   id: string;
   name: string;
@@ -5,7 +23,9 @@ export interface CivDef {
   leader: string;
   color: number;
   accent: number;
+  /** One-line summary of `bonus`, for lists. */
   perk: string;
+  bonus: CivBonus;
   aggression: number;
   cities: string[];
   generals: string[];
@@ -21,6 +41,7 @@ export const CIVS: CivDef[] = [
     accent: 0xe9c46a,
     aggression: 1.1,
     perk: 'Foot regiments cost 15% less',
+    bonus: { footDiscount: 0.15 },
     cities: [
       'Roma',
       'Capua',
@@ -44,6 +65,7 @@ export const CIVS: CivDef[] = [
     accent: 0xf1e3c0,
     aggression: 0.9,
     perk: '+20% gold in every city',
+    bonus: { goldPct: 20 },
     cities: [
       'Carthago',
       'Utica',
@@ -67,6 +89,7 @@ export const CIVS: CivDef[] = [
     accent: 0x2b2b38,
     aggression: 1.25,
     perk: 'All regiments have +8 morale',
+    bonus: { morale: 8 },
     cities: [
       'Pella',
       'Aigai',
@@ -99,6 +122,7 @@ export const CIVS: CivDef[] = [
     accent: 0xf0d27a,
     aggression: 0.7,
     perk: '+2 food in every city',
+    bonus: { food: 2 },
     cities: [
       'Memphis',
       'Thebes',
@@ -122,6 +146,7 @@ export const CIVS: CivDef[] = [
     accent: 0xefe6cf,
     aggression: 1.15,
     perk: 'Forests do not slow armies; +25% charge',
+    bonus: { forestMarch: true, chargeMul: 1.25 },
     cities: [
       'Bibracte',
       'Alesia',
@@ -145,6 +170,7 @@ export const CIVS: CivDef[] = [
     accent: 0xf3c65b,
     aggression: 1,
     perk: 'Missile regiments shoot 15% further and carry 30% more',
+    bonus: { rangeMul: 1.15, ammoMul: 1.3 },
     cities: [
       'Pasargadae',
       'Susa',
@@ -178,6 +204,7 @@ export const RAIDERS: CivDef = {
   accent: 0xb9ab95,
   aggression: 3,
   perk: '',
+  bonus: {},
   cities: [],
   generals: ['Gorm', 'Skarde', 'Ulfr', 'Thrax', 'Boz', 'Karsa', 'Vash', 'Dorn'],
 };

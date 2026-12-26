@@ -4,7 +4,7 @@ import { BUILDING } from '../../data/buildings';
 import { UNITS } from '../../data/units';
 import type { City, GameState } from '../types';
 import { rel } from './diplomacy';
-import { gridOf, citiesOf } from './state';
+import { gridOf, citiesOf, civOf } from './state';
 import { tileYields } from './tiles';
 
 export interface CityReport {
@@ -32,7 +32,8 @@ const aiBonus = (s: GameState, f: number): number =>
   s.factions[f].human || f === s.raiders ? 1 : { easy: 0.8, normal: 1.05, hard: 1.35 }[s.difficulty];
 
 export function cityReport(s: GameState, c: City): CityReport {
-  const f = s.factions[c.owner];
+  const f = s.factions[c.owner],
+    perk = civOf(s, c.owner).bonus;
   let food = 2,
     prod = 2,
     gold = 1,
@@ -48,7 +49,7 @@ export function cityReport(s: GameState, c: City): CityReport {
     culture += 1;
   }
   if (f.techs.includes('philosophy')) sci += 2;
-  if (f.civ === 'egypt') food += 2;
+  food += perk.food ?? 0;
   for (const id of c.buildings) {
     const b = BUILDING[id];
     food += b.food ?? 0;
@@ -60,7 +61,7 @@ export function cityReport(s: GameState, c: City): CityReport {
     gP += b.goldPct ?? 0;
     sP += b.sciPct ?? 0;
   }
-  if (f.civ === 'carthage') gP += 20;
+  gP += perk.goldPct ?? 0;
 
   // Citizens take the best tiles one at a time, weighting food by how hungry the city is.
   const pool = cityTiles(s, c)
