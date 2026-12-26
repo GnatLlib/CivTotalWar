@@ -85,6 +85,9 @@ interface Deal {
 /** Below this the money does more good in a city. */
 const LEAST = 0.04;
 
+/** A banner is worth more than its bearers' own strength shows, for everyone near them sees it. */
+const BANNER = 1.6;
+
 /** The best thing gold can do for this regiment here, or null. */
 function bestDeal(s: GameState, a: Army, r: Regiment, purse: number, change: boolean): Deal | null {
   // Judged at full numbers: the regiment will be back to them long before the purchase wears out.
@@ -94,9 +97,9 @@ function bestDeal(s: GameState, a: Army, r: Regiment, purse: number, change: boo
     },
     now = full({});
   let best: Deal | null = null;
-  const weigh = (cost: number, x: Partial<Regiment>, take: () => boolean): void => {
+  const weigh = (cost: number, x: Partial<Regiment>, take: () => boolean, k = 1): void => {
     if (cost > purse) return;
-    const worth = (full(x) - now) / cost;
+    const worth = ((full(x) - now) * k) / cost;
     if (worth > (best?.worth ?? LEAST)) best = { worth, cost, take };
   };
   if (change) {
@@ -109,7 +112,7 @@ function bestDeal(s: GameState, a: Army, r: Regiment, purse: number, change: boo
   // One banner is enough for a lifetime.
   if (!r.banner)
     for (const o of bannerOffers(s, a, r))
-      if (!o.why) weigh(o.cost, { banner: o.item.id }, () => giveBanner(s, a, r, o.item.id));
+      if (!o.why) weigh(o.cost, { banner: o.item.id }, () => giveBanner(s, a, r, o.item.id), BANNER);
   return best;
 }
 
