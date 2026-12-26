@@ -18,9 +18,11 @@ interface Pose {
 }
 const FOOT: Pose = { y: 1.1, half: 1.2, ready: 1 },
   RIDER: Pose = { y: 1.45, half: 1.65, ready: 1 },
+  // Half lowered, so that the blade does not hide the face.
+  SWORD: Pose = { ...FOOT, ready: 0.4 },
   // Leaning, and seen from further off, so that the point is in the picture.
   SPEAR: Pose = { y: 1.45, half: 1.55, z: 0.25, ready: 0.25 },
-  GREAT: Pose = { y: 1.35, half: 1.45, ready: 1 },
+  GREAT: Pose = { y: 1.3, half: 1.4, z: 0.15, ready: 0.45 },
   PIKE: Pose = { y: 1.55, half: 1.75, z: 0.95, ready: 0.42 },
   ENGINE: Pose = { y: 1.2, half: 2.35, ready: 1 };
 const MOUNTS: Record<NonNullable<Look['mount']>, Pose> = {
@@ -34,7 +36,7 @@ const ENGINES: Record<NonNullable<Look['engine']>, Pose> = {
   ballista: { y: 1.15, half: 2.1, ready: 1 },
   scorpion: { y: 0.95, half: 1.55, z: -0.3, ready: 1 },
   trebuchet: { y: 2.3, half: 3.1, ready: 1 },
-  firepot: { y: 1.1, half: 2, ready: 1 },
+  firepot: { y: 1.1, half: 2.2, z: 0.1, ready: 1 },
 };
 function poseOf(type: string): Pose {
   const d = Object.hasOwn(UNITS, type) ? UNITS[type] : undefined,
@@ -53,7 +55,9 @@ function poseOf(type: string): Pose {
     return long ? { ...p, y: p.y + 0.15, half: p.half + 0.15, ready: 0.3 } : p;
   }
   if (l.weapon === 'pike') return PIKE;
-  return long ? SPEAR : ['falx', 'greataxe', 'longsword'].includes(l.weapon) ? GREAT : FOOT;
+  if (long) return SPEAR;
+  if (['falx', 'greataxe', 'longsword'].includes(l.weapon)) return GREAT;
+  return ['bow', 'crossbow', 'javelin', 'sling'].includes(l.weapon) ? FOOT : SWORD;
 }
 
 /**
