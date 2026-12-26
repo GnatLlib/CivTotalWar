@@ -83,6 +83,7 @@
   background: linear-gradient(transparent, #0d171fd9);
 }
 .command {
+  position: relative;
   flex: 1;
   display: grid;
   gap: 9px;
@@ -120,8 +121,9 @@
 }
 .unit-info {
   position: absolute;
-  right: 14px;
-  bottom: 132px;
+  right: 2px;
+  /* Just above the orders, however many rows they take. */
+  bottom: calc(100% + 9px);
   width: 196px;
   padding: 11px 13px;
   pointer-events: none !important;
@@ -287,11 +289,6 @@
   font: 400 19px var(--display);
 }
 
-@media (max-width: 1000px) {
-  .unit-info {
-    bottom: 210px;
-  }
-}
 @media (max-width: 720px) {
   .battle-bottom .map-wrap {
     display: none;
