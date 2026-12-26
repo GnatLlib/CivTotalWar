@@ -145,7 +145,7 @@ export function cityPanel(ui: CampaignUi, c: City): void {
                 unitIcon(def.id),
                 price,
                 () => regimentTip(def, [], [`${price} production · Upkeep ${def.upkeep}`]),
-                why || (short ? `no ${short}: +50%` : ''),
+                why.replace(/^N/, 'n') || (short ? `no ${short}: +50%` : ''),
                 !!why,
               ),
             ),
@@ -204,6 +204,10 @@ export function cityPanel(ui: CampaignUi, c: City): void {
       },
       label,
     );
+  // A long list stays where it was scrolled to while the player fills the queue.
+  const listed = `${c.id} ${ui.tab}`,
+    before = ui.side.querySelector<HTMLElement>('.buildlist'),
+    keep = before?.dataset.for === listed ? before.scrollTop : 0;
   ui.side.replaceChildren(
     head,
     h(
@@ -293,7 +297,7 @@ export function cityPanel(ui: CampaignUi, c: City): void {
     h('div.seg', {}, tabBtn('unit', 'Recruit'), tabBtn('building', 'Build')),
     h(
       'div.buildlist',
-      {},
+      { 'data-for': listed },
       ...(list.length
         ? list
         : [h('p.hint', {}, 'Nothing left to build here. New technologies unlock more buildings.')]),
@@ -333,4 +337,5 @@ export function cityPanel(ui: CampaignUi, c: City): void {
       'Spend spare gold on tile improvements automatically',
     ),
   );
+  if (keep) ui.side.querySelector('.buildlist')!.scrollTop = keep;
 }

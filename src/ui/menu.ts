@@ -223,7 +223,7 @@ export function howToPlay(): void {
           h(
             'p',
             {},
-            'Each nation raises regiments of its own. In your cities, for gold, an army can visit the armoury: better weapons and armour, a banner, or retraining into the next regiment of the tree, which keeps its experience but ends its move.',
+            'Each nation raises regiments of its own, and stronger ones as it learns more. In your cities, gold buys a regiment equipment and a banner, or retrains it into the next of its tree. It keeps its experience, but the army cannot move again that turn.',
           ),
           h(
             'p',
