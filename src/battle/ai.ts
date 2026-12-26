@@ -421,7 +421,10 @@ export class BattleAI {
     let best: BUnit | null = null,
       bv = 1e9;
     for (const f of foes) {
-      const v = this.sim.gap(u, f) + (claimed.get(f.id) ?? 0) * 26 + bias(f);
+      // Its own claim on the enemy it is already making for does not count, or it would drop him again at once.
+      const others =
+        (claimed.get(f.id) ?? 0) - (u.order.type === 'attack' && u.order.target === f.id ? 1 : 0);
+      const v = this.sim.gap(u, f) + others * 26 + bias(f);
       if (v < bv) {
         bv = v;
         best = f;
@@ -444,6 +447,22 @@ export class BattleAI {
     stage.set(u.id, { goal: 'charge', target: prey.id, until: sim.time + 25 });
   }
 
+  /** Enemies on foot who stand in the way of a ride from u to f. */
+  private between(u: BUnit, f: BUnit, foes: BUnit[]): number {
+    const dx = f.cx - u.cx,
+      dz = f.cz - u.cz,
+      l2 = dx * dx + dz * dz || 1;
+    return foes.filter((o) => {
+      if (o === f || isHorse(o)) return false;
+      const t = ((o.cx - u.cx) * dx + (o.cz - u.cz) * dz) / l2;
+      return (
+        t > 0.1 &&
+        t < 0.95 &&
+        Math.hypot(u.cx + dx * t - o.cx, u.cz + dz * t - o.cz) < this.sim.width(o) / 2 + 4
+      );
+    }).length;
+  }
+
   private cavalry(u: BUnit, foes: BUnit[], go: boolean, claimed: Map<number, number>): void {
     const { sim, side, stage } = this,
       now = sim.time;
@@ -454,7 +473,9 @@ export class BattleAI {
     if (wall && side === 0 && !(brute && this.committed) && !wall.segs.some((s) => s.open)) return;
 
     // Pull out of a stalled melee and come again.
-    if (!brute && u.melee > 0 && u.impactT > 11 && u.impactT < 90 && st?.goal === 'charge') {
+    // A charge order lasts 30 seconds, so what is left of it tells how long ago it was given.
+    const stalled = u.impactT < 90 ? u.impactT > 11 : !!st && st.until - now < 17;
+    if (!brute && u.melee > 0 && stalled && st?.goal === 'charge') {
       const t = sim.units[st.target];
       if (t.state === 'ready' && !t.hidden && t.def.cls !== 'missile' && u.morale > 25) {
         const dx = u.cx - t.cx,
@@ -476,7 +497,13 @@ export class BattleAI {
           return;
         }
         if (st.goal === 'flank') {
-          if (u.order.type === 'idle') {
+          // Caught on the way round: turn on whoever is there instead of trying to ride through him.
+          // Better still, ride him down before he gets that far.
+          const near = u.nearId >= 0 ? sim.units[u.nearId] : null;
+          if (near && (u.melee > 0 || (u.near < 16 && !stopsHorse(near.def)))) {
+            sim.orderAttack(u, near);
+            stage.set(u.id, { goal: 'charge', target: near.id, until: now + 30 });
+          } else if (u.order.type === 'idle') {
             sim.orderAttack(u, t);
             stage.set(u.id, { goal: 'charge', target: t.id, until: now + 30 });
           }
@@ -497,6 +524,7 @@ export class BattleAI {
       if (f.melee > 0 && !isHorse(f)) v -= brute ? 15 : 35;
       if (stopsHorse(f.def)) v += f.melee > 0 ? 10 : brute ? 25 : 90;
       if (f === threat) v -= 40;
+      if (!brute) v += 45 * this.between(u, f, foes);
       if (v < bv) {
         bv = v;
         best = f;

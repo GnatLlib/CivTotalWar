@@ -30,7 +30,7 @@ export const TRAIT_WORTH: Record<Trait, number> = {
   parthian: 0.04,
   // Most of this is the missiles themselves: thrown to the last one before every fight, they do more than `fire`
   // makes of so small a supply.
-  volley: 0.2,
+  volley: 0.1,
   braced: 0.03,
   horsebane: 0.04,
   // It tramples as many enemies as friends.
@@ -59,17 +59,17 @@ export function fire(d: UnitDef): number {
   const lasts = Math.min(1.1, Math.pow((d.ammo * d.reload) / 125, 0.6)),
     reaches = Math.sqrt(d.range / (siege ? 210 : 110)),
     strays = Math.pow(3.4 / Math.max(1, d.scatter), 0.35),
-    hits = siege ? 1.8 * Math.pow((d.blast ?? 2.7) / 2.7, 1.2) : 0.143;
+    hits = siege ? 1.6 * Math.pow((d.blast ?? 2.7) / 2.7, 1.2) : 0.22;
   return hits * Math.pow((v * d.men) / d.reload, 0.92) * lasts * reaches * strays;
 }
 /** Strength on the scale of the common regiments: a Warband is 10, Heavy Infantry 28. */
 export function rating(d: UnitDef): number {
   let m = melee(d);
-  if (d.cls === 'cavalry') m *= 1 + 0.7 * (d.run / 11) + 0.006 * d.charge;
+  if (d.cls === 'cavalry') m *= 1 + 0.2 * (d.run / 11) + 0.004 * d.charge;
   else m *= Math.pow(d.run / 4.6, 0.3) * (1 + 0.0015 * (d.charge - 6));
   // Long pikes hold a front and are helpless anywhere else.
-  if (d.reach >= 4) m *= 0.65;
-  m *= 1 + 0.0125 * d.vsCav * (d.cls === 'cavalry' ? 0.5 : 1);
+  if (d.reach >= 4) m *= 0.78;
+  m *= 1 + 0.006 * d.vsCav * (d.cls === 'cavalry' ? 0.5 : 1);
   m *= 1 + 0.004 * (d.morale - 52) + 0.06 * (1 - d.tire);
   // Engine crews do not fight.
   if (d.cls === 'siege') m = 0;

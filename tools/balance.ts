@@ -142,19 +142,26 @@ const SAMPLES = book({
 for (const d of SAMPLES) UNITS[d.id] = d;
 
 /** Whole battles led by the AI: how far the first side's three regiments of a kind carry the day, from -1 to 1. */
-function campaignMargin(id: string, men: number, fights: number): number {
+function campaignMargin(
+  id: string,
+  men: number,
+  fights: number,
+  foe = 'swordsmen',
+  foes = UNITS[foe].men,
+  mates = ['spearmen', 'spearmen', 'archers'],
+  count = 3,
+): number {
   let m = 0;
   for (let i = 0; i < fights; i++) {
-    const mates = ['spearmen', 'spearmen', 'archers'],
-      army = (x: string, n: number): SideSetup => ({
-        ...side(x, n),
-        units: [
-          ...Array.from({ length: 3 }, () => ({ regId: 1, type: x, men: n, xp: 0 })),
-          ...mates.map((type) => ({ regId: 1, type, men: UNITS[type].men, xp: 0 })),
-        ],
-      });
+    const army = (x: string, n: number): SideSetup => ({
+      ...side(x, n),
+      units: [
+        ...Array.from({ length: count }, () => ({ regId: 1, type: x, men: n, xp: 0 })),
+        ...mates.map((type) => ({ regId: 1, type, men: UNITS[type].men, xp: 0 })),
+      ],
+    });
     const a = army(id, men),
-      b = army('swordsmen', UNITS.swordsmen.men),
+      b = army(foe, foes),
       swap = i % 2 === 1;
     const sim = new BattleSim({
       seed: 300 + (i >> 1) * 17,
@@ -180,6 +187,43 @@ function campaignMargin(id: string, men: number, fights: number): number {
     m += ((left[0] - left[1]) * (swap ? -1 : 1)) / fights;
   }
   return m;
+}
+/**
+ * node tools/run.mjs worth [fights]: every national regiment in whole battles, against common foot of the strength
+ * it is rated at. Prints the class, the rating, and how much stronger or weaker it proved, as a factor.
+ */
+if (cmd === 'worth') {
+  const fights = Number(process.argv[5] ?? 12),
+    all = Object.values(ARMY_BOOKS).flatMap((b) => b.units);
+  // Two of them beside a proper line, as in a real army.
+  const line = ['swordsmen', 'swordsmen', 'swordsmen', 'spearmen', 'spearmen', 'archers'],
+    margin = (id: string, men: number, n: number, foe?: string, foes?: number): number =>
+      campaignMargin(id, men, n, foe, foes, line, 2);
+  const against = (r: number): [string, number] => {
+    const foe = r < 13 ? 'warband' : r < 23 ? 'swordsmen' : 'heavy';
+    return [foe, Math.round((UNITS[foe].men * r) / rating(UNITS[foe]))];
+  };
+  // How the outcome answers to a known difference in strength.
+  const slope = (margin('swordsmen', 120, 24) - margin('swordsmen', 53, 24)) / Math.log(120 / 53);
+  if (!shard) console.error(`slope ${slope.toFixed(2)}`);
+  all.forEach((d, i) => {
+    if (i % shards !== shard) return;
+    const r = rating(d),
+      m = margin(d.id, d.men, fights, ...against(r));
+    say(
+      i,
+      JSON.stringify({
+        id: d.id,
+        cls: d.cls,
+        tier: d.tier,
+        r: +r.toFixed(1),
+        k: +Math.exp(m / slope).toFixed(2),
+        look: d.look!.mount ?? d.look!.engine ?? d.look!.weapon,
+        range: d.range,
+        traits: d.traits ?? [],
+      }),
+    );
+  });
 }
 // node tools/run.mjs field: the same question asked of whole battles. The first lines are Swordsmen in other numbers.
 if (cmd === 'field') {
