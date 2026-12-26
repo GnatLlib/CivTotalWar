@@ -45,16 +45,18 @@ export function gearOffers(s: GameState, a: Army, r: Regiment): Offer<Gear>[] {
       return { item: g, cost, why: full || poor(s, a, cost) };
     });
 }
+/** What the regiment carries once it has taken up this piece, by id. */
+export const withGear = (r: Regiment, g: Gear): string[] => [
+  ...gearOf(r.type, r.equipment)
+    .filter((x) => x.kind !== g.kind)
+    .map((x) => x.id),
+  g.id,
+];
 export function fitGear(s: GameState, a: Army, r: Regiment, id: string): boolean {
   const o = gearOffers(s, a, r).find((x) => x.item.id === id);
   if (!o || o.why) return false;
   s.factions[a.owner].gold -= o.cost;
-  r.equipment = [
-    ...gearOf(r.type, r.equipment)
-      .filter((g) => g.kind !== o.item.kind)
-      .map((g) => g.id),
-    id,
-  ];
+  r.equipment = withGear(r, o.item);
   return true;
 }
 /** Leaves a piece behind, for nothing. */

@@ -14,6 +14,7 @@ import {
   civOf,
   gainGeneralXp,
   gridOf,
+  hasEngines,
   isWater,
   log,
   militia,
@@ -22,6 +23,7 @@ import {
   removeArmy,
   stepCost,
   tileFaction,
+  WALLS,
   withRng,
 } from './rules';
 import type { Army, City, Encounter, GameState } from './types';
@@ -178,7 +180,7 @@ export function odds(setup: BattleSetup): [number, number] {
     return p * (1 + sd.mods.morale * 0.005) * (sd.mods.armorMul > 1 ? 1.05 : 1);
   };
   let d = pow(1);
-  if (setup.city?.walls) d *= setup.sides[0].units.some((u) => UNITS[u.type].cls === 'siege') ? 1.3 : 1.55;
+  if (setup.city?.walls) d *= WALLS[hasEngines(setup.sides[0].units) ? 'breached' : 'whole'];
   else if (setup.city) d *= 1.1;
   else d *= (setup.hills ? 1.15 : 1) * (setup.forest ? 1.08 : 1);
   return [pow(0), d];
