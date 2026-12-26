@@ -10,7 +10,8 @@ import type { BattleOutcome, BattleSetup } from './battle/types';
 import { newGame } from './campaign/newgame';
 import { CampaignScreen } from './campaign/screen';
 import type { GameState } from './campaign/types';
-import { howToPlay, mainMenu, quickSetup } from './ui/menu';
+import { howToPlay, mainMenu } from './ui/menu';
+import { newPlan, toBattleSetup } from './ui/quick-army';
 import { BattleSim } from './battle/sim';
 import { BattleAI } from './battle/ai';
 import { BattleView } from './battle/view';
@@ -37,11 +38,7 @@ class Backdrop implements Screen {
   private next = 0;
   private t = 0;
   constructor() {
-    this.sim = new BattleSim({
-      ...quickSetup({ era: 'classical', place: 'hills', odds: 'even', civ: 'macedon', foe: 'persia' }),
-      player: -1,
-      seed: 4242,
-    });
+    this.sim = new BattleSim({ ...toBattleSetup(newPlan('macedon', 'persia', 'hills'), 4242), player: -1 });
     this.view = new BattleView(this.sim, document.createElement('div'), 0);
     this.view.rig.enabled = false;
     // Open on lines about to meet rather than on an empty hillside.
@@ -196,7 +193,8 @@ if (import.meta.env.DEV)
       audio,
       openCampaign,
       newGame,
-      quickSetup,
+      newPlan,
+      toBattleSetup,
       BattleScreen,
       show,
       clear,

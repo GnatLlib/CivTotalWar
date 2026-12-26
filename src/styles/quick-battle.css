@@ -1,0 +1,307 @@
+/* Quick battle: two armies side by side. Pictures and marked figures share the faction overview's style. */
+.modal.quick {
+  width: min(1400px, 100%);
+  background: var(--ink);
+}
+.quick .body {
+  /* Rows never shrink to fit: the page scrolls instead. */
+  grid-auto-rows: max-content;
+}
+.quick h4 {
+  margin: 0;
+  font: 400 19px/1.2 var(--display);
+}
+.quick h4 small {
+  font: 500 14px var(--body);
+  color: var(--dim);
+}
+.quick .seg {
+  flex-wrap: wrap;
+}
+.qb-tabs {
+  display: none;
+}
+.qb-armies {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.qb-side {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-top: 5px solid var(--c);
+  border-radius: 3px;
+  background: linear-gradient(color-mix(in srgb, var(--c) 26%, var(--ink-2)), var(--ink-2) 120px);
+}
+.qb-head {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+}
+.qb-head .crest {
+  grid-row: auto;
+  box-shadow: 0 0 0 2px var(--a);
+}
+.qb-head h3 {
+  font-size: 26px;
+}
+.qb-head > .hint {
+  color: var(--bone);
+}
+.qb-civs {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.qb-civs button {
+  padding: 6px 4px 5px;
+  font-size: 15px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--c);
+  border-radius: 3px;
+  background: var(--ink-2);
+}
+.qb-civs button:hover {
+  background: var(--ink-3);
+}
+.qb-civs .on {
+  background: var(--ink-3);
+  box-shadow: 0 0 0 2px var(--brass);
+}
+.qb-bonus {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.qb-made {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.qb-made .field:first-child {
+  flex: 1 1 270px;
+}
+.qb-made .field {
+  flex: 1 1 210px;
+}
+.qb-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+.qb-sum .link {
+  margin-left: auto;
+}
+.qb-sum .hint {
+  flex-basis: 100%;
+}
+.qb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 6px;
+}
+.qb-grid:empty {
+  display: none;
+}
+.qb-tile {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--ink);
+  text-align: left;
+  line-height: 1.15;
+}
+.qb-tile .fo-pic {
+  width: 46px;
+  height: 52px;
+  font-size: 22px;
+}
+.qb-tile .fo-pic img,
+.qb-detail .fo-pic img {
+  object-fit: cover;
+}
+.qb-tile b {
+  display: block;
+  font-size: 15px;
+}
+.qb-tile small {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+}
+.qb-tile:hover:not(:disabled) {
+  background: var(--ink-3);
+}
+.qb-tile.on {
+  border-color: var(--brass);
+  background: var(--ink-3);
+  box-shadow: inset 0 0 0 1px var(--brass);
+}
+.qb-xp {
+  position: absolute;
+  top: 1px;
+  left: 7px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -2px;
+  color: var(--gold);
+  text-shadow: 0 1px 2px #000;
+}
+.qb-tile.add {
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  background: transparent;
+  border-style: dashed;
+}
+.qb-tile.add .fo-pic {
+  width: 38px;
+  height: 38px;
+}
+.qb-tile.add b {
+  font-size: 14px;
+}
+.qb-tile.add i {
+  padding-right: 3px;
+  font: 700 18px/1 var(--body);
+  color: var(--brass);
+}
+.qb-detail {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 14px;
+  padding: 12px;
+  border-radius: 3px;
+  background: #0c151c99;
+}
+.qb-detail.none {
+  display: block;
+}
+.qb-detail > .fo-pic {
+  width: 84px;
+  height: 84px;
+}
+.qb-acts {
+  display: grid;
+  gap: 6px;
+}
+.qb-acts .plain {
+  padding: 6px 12px;
+}
+.qb-stats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px 10px;
+  margin: 0;
+}
+.qb-stats dt {
+  font-size: 13px;
+  color: var(--dim);
+}
+.qb-stats dd {
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.qb-stats small {
+  font-size: 13px;
+}
+.qb-detail > .field {
+  grid-column: 1 / -1;
+}
+.qb-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.qb-step b {
+  min-width: 52px;
+  text-align: center;
+}
+.qb-step .sq {
+  font-size: 20px;
+  line-height: 1;
+}
+.qb-roster {
+  display: grid;
+  gap: 8px;
+}
+.qb-status {
+  flex: 1 1 260px;
+  display: grid;
+  align-content: center;
+  gap: 5px;
+}
+
+@media (min-width: 901px) and (max-width: 1080px) {
+  .qb-civs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .modal-wrap:has(.quick) {
+    padding: 0;
+  }
+  .modal.quick {
+    height: 100%;
+  }
+  .quick .body {
+    padding: 12px;
+  }
+  .qb-tabs {
+    display: flex;
+    position: sticky;
+    top: -12px;
+    z-index: 2;
+    background: var(--ink);
+  }
+  .qb-armies {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .qb-side:not(.front) {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .qb-foot {
+    justify-content: stretch;
+  }
+  .qb-foot .qb-status {
+    flex-basis: 100%;
+  }
+  .qb-foot .primary {
+    flex: 1;
+  }
+  .qb-side {
+    padding: 12px 10px;
+  }
+  .qb-civs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .qb-detail {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .qb-detail > .fo-pic {
+    width: 64px;
+    height: 64px;
+  }
+  .qb-acts {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+  }
+}

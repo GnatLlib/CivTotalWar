@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BattleSim } from '../src/battle/sim';
-import { NO_MODS, type BattleSetup } from '../src/battle/types';
+import type { BattleSetup } from '../src/battle/types';
 import { peaceScore, tradeScore } from '../src/campaign/ai';
 import { buildSetup, odds } from '../src/campaign/encounter';
 import { newGame } from '../src/campaign/newgame';
@@ -34,7 +34,7 @@ import {
   temper,
   traits,
 } from '../src/ui/faction-facts';
-import { quickSetup } from '../src/ui/menu';
+import { newPlan, toBattleSetup } from '../src/ui/quick-army';
 
 /** A nation without bonuses, to compare the others with. */
 const PLAIN = RAIDERS;
@@ -139,10 +139,12 @@ describe('faction overview against the rules', () => {
       );
   });
 
-  it('is right that quick battles have no nation bonuses', () => {
-    for (const side of quickSetup({ era: 'late', place: 'open', odds: 'even', civ: 'gaul', foe: 'persia' })
-      .sides)
-      expect(side.mods).toEqual(NO_MODS);
+  it('is right that quick battles count the bonuses that matter in a fight', () => {
+    for (const c of CIVS) {
+      const quick = toBattleSetup(newPlan(c.id), 1).sides[0].mods;
+      // The campaign adds what its level 1 general is worth.
+      expect(battle(c.id).sides[1].mods, c.id).toEqual({ ...quick, atk: 1.5, morale: quick.morale + 2 });
+    }
   });
 
   it('is right that every nation recruits the same regiments and starts alike', () => {
