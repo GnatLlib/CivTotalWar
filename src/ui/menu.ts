@@ -7,6 +7,7 @@ import { UNITS } from '../data/units';
 import { load } from '../save';
 import type { GameState } from '../campaign/types';
 import { h, hex, onColor } from './dom';
+import { factionOverview } from './factions';
 import { icon } from './icons';
 import { modal } from './modal';
 
@@ -90,6 +91,7 @@ export function mainMenu(host: MenuHost): () => void {
           )
         : null,
       h('button.plain', { onclick: go(() => quickBattle(host)) }, 'Quick battle'),
+      h('button.plain', { onclick: go(factionOverview) }, 'Faction overview'),
       h('button.plain', { onclick: go(howToPlay) }, 'How to play'),
       volumeControls(),
     ),

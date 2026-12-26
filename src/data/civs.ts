@@ -25,6 +25,8 @@ export interface CivDef {
   accent: number;
   /** One-line summary of `bonus`, for lists. */
   perk: string;
+  /** What the nation is like to play. Numbers belong in `bonus`. */
+  about: string;
   bonus: CivBonus;
   aggression: number;
   cities: string[];
@@ -41,6 +43,8 @@ export const CIVS: CivDef[] = [
     accent: 0xe9c46a,
     aggression: 1.1,
     perk: 'Foot regiments cost 15% less',
+    about:
+      'Rome raises more foot soldiers for the same effort. Infantry, spears and archers all come cheaper; cavalry and catapults do not.',
     bonus: { footDiscount: 0.15 },
     cities: [
       'Roma',
@@ -65,6 +69,8 @@ export const CIVS: CivDef[] = [
     accent: 0xf1e3c0,
     aggression: 0.9,
     perk: '+20% gold in every city',
+    about:
+      'Carthage is rich. Spend the extra gold on finishing regiments at once, improving the land, or paying for a larger army than your rivals can afford.',
     bonus: { goldPct: 20 },
     cities: [
       'Carthago',
@@ -89,6 +95,8 @@ export const CIVS: CivDef[] = [
     accent: 0x2b2b38,
     aggression: 1.25,
     perk: 'All regiments have +8 morale',
+    about:
+      'Macedonians stand longer before they break, whatever they carry. A line that holds gives your cavalry time to reach the enemy flank.',
     bonus: { morale: 8 },
     cities: [
       'Pella',
@@ -122,6 +130,8 @@ export const CIVS: CivDef[] = [
     accent: 0xf0d27a,
     aggression: 0.7,
     perk: '+2 food in every city',
+    about:
+      'Egyptian cities are well fed, so they grow sooner and can work poorer land. More citizens mean more science and more output.',
     bonus: { food: 2 },
     cities: [
       'Memphis',
@@ -146,6 +156,8 @@ export const CIVS: CivDef[] = [
     accent: 0xefe6cf,
     aggression: 1.15,
     perk: 'Forests do not slow armies; +25% charge',
+    about:
+      'Gauls pass through woods as if they were open ground and hit hardest in the first seconds of a fight. Cavalry gains most, because its charge is the strongest.',
     bonus: { forestMarch: true, chargeMul: 1.25 },
     cities: [
       'Bibracte',
@@ -170,6 +182,8 @@ export const CIVS: CivDef[] = [
     accent: 0xf3c65b,
     aggression: 1,
     perk: 'Missile regiments shoot 15% further and carry 30% more',
+    about:
+      'Persian archers open fire first and keep shooting for longer. Put a solid line in front of them and let the enemy come.',
     bonus: { rangeMul: 1.15, ammoMul: 1.3 },
     cities: [
       'Pasargadae',
@@ -204,6 +218,7 @@ export const RAIDERS: CivDef = {
   accent: 0xb9ab95,
   aggression: 3,
   perk: '',
+  about: '',
   bonus: {},
   cities: [],
   generals: ['Gorm', 'Skarde', 'Ulfr', 'Thrax', 'Boz', 'Karsa', 'Vash', 'Dorn'],
