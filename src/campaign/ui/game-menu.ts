@@ -1,20 +1,13 @@
 /** The in-game menu. */
 
 import { audio } from '../../audio';
+import { volumeControls } from '../../audio/controls';
 import { load, save } from '../../save';
 import { h } from '../../ui/dom';
 import { modal } from '../../ui/modal';
 import type { CampaignUi } from './context';
 
 export function gameMenu(ui: CampaignUi): void {
-  const vol = h('input', {
-    type: 'range',
-    min: '0',
-    max: '1',
-    step: '0.05',
-    value: String(audio.volume),
-    oninput: (e: Event) => audio.setVolume(Number((e.target as HTMLInputElement).value)),
-  });
   let close = (): void => {};
   const b = (t: string, f: () => void): HTMLElement =>
     h(
@@ -58,7 +51,7 @@ export function gameMenu(ui: CampaignUi): void {
           close();
           ui.refresh();
         }),
-        h('label.vol', {}, 'Sound', vol),
+        volumeControls(),
         b('Quit to main menu', () => {
           save('auto', ui.s);
           close();

@@ -101,6 +101,7 @@ let closeMenu: (() => void) | null = null;
 function show(s: Screen): void {
   screen = s;
   s.resize(window.innerWidth, window.innerHeight);
+  audio.scene(s instanceof BattleScreen ? 'battle' : s === campaign ? 'campaign' : 'menu');
 }
 function clear(): void {
   closeMenu?.();
@@ -165,7 +166,9 @@ function resize(): void {
   screen?.resize(window.innerWidth, window.innerHeight);
 }
 window.addEventListener('resize', resize);
-window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+// Touch counts as a gesture only when the finger lifts.
+for (const e of ['pointerdown', 'pointerup', 'keydown'])
+  window.addEventListener(e, () => audio.unlock(), true);
 resize();
 
 let last = performance.now();
@@ -190,6 +193,7 @@ if (import.meta.env.DEV)
         return campaign;
       },
       renderer,
+      audio,
       openCampaign,
       newGame,
       quickSetup,

@@ -184,6 +184,17 @@ input[type='range'],
 input[type='checkbox'] {
   accent-color: var(--brass);
 }
+.volumes {
+  display: grid;
+  gap: 6px;
+  padding: 6px 2px;
+}
+.volume {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
 
 /* Dialog frame. Each dialog styles its own contents elsewhere. */
 .modal-wrap {
