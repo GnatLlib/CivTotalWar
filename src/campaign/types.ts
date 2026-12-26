@@ -14,8 +14,17 @@ export interface Tile {
   ruin: boolean;
   camp: boolean;
 }
-export interface Regiment { id: number; type: string; men: number; xp: number }
-export interface General { name: string; level: number; xp: number }
+export interface Regiment {
+  id: number;
+  type: string;
+  men: number;
+  xp: number;
+}
+export interface General {
+  name: string;
+  level: number;
+  xp: number;
+}
 export type ArmyKind = 'army' | 'settler' | 'scout';
 export interface Army {
   id: number;
@@ -29,7 +38,10 @@ export interface Army {
   path: number[];
   resting: boolean;
 }
-export interface QueueItem { kind: 'unit' | 'building'; id: string }
+export interface QueueItem {
+  kind: 'unit' | 'building';
+  id: string;
+}
 export type Focus = 'balanced' | 'food' | 'prod' | 'gold';
 export interface City {
   id: number;
@@ -50,7 +62,13 @@ export interface City {
   guard: number;
   unrest: number;
 }
-export interface Relation { war: boolean; since: number; opinion: number; trade: boolean; /** Turn the player last turned down peace. */ refused?: number }
+export interface Relation {
+  war: boolean;
+  since: number;
+  opinion: number;
+  trade: boolean;
+  /** Turn the player last turned down peace. */ refused?: number;
+}
 export interface Faction {
   id: number;
   civ: string;
@@ -64,7 +82,12 @@ export interface Faction {
   autoImprove: boolean;
 }
 export type LogKind = 'info' | 'good' | 'bad' | 'war';
-export interface LogEntry { turn: number; text: string; tile: number; kind: LogKind }
+export interface LogEntry {
+  turn: number;
+  text: string;
+  tile: number;
+  kind: LogKind;
+}
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export interface GameState {
   version: number;
@@ -97,5 +120,16 @@ export interface Encounter {
   /** Defending city id, or 0. */
   city: number;
 }
-export interface MoveResult { steps: number[]; encounter: Encounter | null; merged: boolean; note?: string }
-export interface NewGame { civ: string; rivals: number; size: 'small' | 'standard' | 'large'; difficulty: Difficulty; seed: number }
+export interface MoveResult {
+  steps: number[];
+  encounter: Encounter | null;
+  merged: boolean;
+  note?: string;
+}
+export interface NewGame {
+  civ: string;
+  rivals: number;
+  size: 'small' | 'standard' | 'large';
+  difficulty: Difficulty;
+  seed: number;
+}

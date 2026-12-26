@@ -1,6 +1,10 @@
 export type TerrainId = 'ocean' | 'coast' | 'grass' | 'plains' | 'desert' | 'tundra' | 'snow';
 export type ResourceId = 'wheat' | 'cattle' | 'deer' | 'fish' | 'horses' | 'iron' | 'gold' | 'stone' | 'wine';
-export interface Yields { food: number; prod: number; gold: number }
+export interface Yields {
+  food: number;
+  prod: number;
+  gold: number;
+}
 
 export const TERRAIN: Record<TerrainId, { name: string; color: number; y: Yields }> = {
   ocean: { name: 'Ocean', color: 0x24506b, y: { food: 1, prod: 0, gold: 0 } },

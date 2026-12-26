@@ -8,7 +8,15 @@ export interface TechDef {
   effect: string;
 }
 
-const t = (id: string, name: string, tier: number, row: number, cost: number, req: string[], effect: string): TechDef => ({ id, name, tier, row, cost, req, effect });
+const t = (
+  id: string,
+  name: string,
+  tier: number,
+  row: number,
+  cost: number,
+  req: string[],
+  effect: string,
+): TechDef => ({ id, name, tier, row, cost, req, effect });
 
 export const TECHS: TechDef[] = [
   t('farming', 'Farming', 0, 2, 0, [], 'Farms and fishing boats'),
@@ -31,6 +39,14 @@ export const TECHS: TechDef[] = [
   t('machinery', 'Machinery', 5, 0, 850, ['steel', 'engineering'], 'Crossbowmen'),
   t('guilds', 'Guilds', 5, 1, 805, ['engineering', 'education'], 'Guildhall; +1 from every improvement'),
   t('banking', 'Banking', 5, 3, 805, ['education', 'stirrups'], 'Bank; regiments cost 25% less to maintain'),
-  t('enlightenment', 'Enlightenment', 6, 2, 2880, ['machinery', 'guilds', 'banking'], 'Wins the game by scholarship'),
+  t(
+    'enlightenment',
+    'Enlightenment',
+    6,
+    2,
+    2880,
+    ['machinery', 'guilds', 'banking'],
+    'Wins the game by scholarship',
+  ),
 ];
 export const TECH: Record<string, TechDef> = Object.fromEntries(TECHS.map((x) => [x.id, x]));

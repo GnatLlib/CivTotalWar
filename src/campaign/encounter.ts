@@ -2,25 +2,62 @@ import type { BattleOutcome, BattleSetup, Biome, SideMods, SideSetup, UnitSetup 
 import { clamp } from '../core/noise';
 import { UNITS, BATTLE_CAP } from '../data/units';
 import {
-  armyById, armyAt, atWar, captureCity, checkElimination, cityById, civOf, gainGeneralXp, gridOf, log, militia, newGeneralName, refreshExplored, removeArmy, stepCost, tileFaction, withRng,
+  armyById,
+  armyAt,
+  atWar,
+  captureCity,
+  checkElimination,
+  cityById,
+  civOf,
+  gainGeneralXp,
+  gridOf,
+  log,
+  militia,
+  newGeneralName,
+  refreshExplored,
+  removeArmy,
+  stepCost,
+  tileFaction,
+  withRng,
 } from './rules';
 import type { Army, City, Encounter, GameState } from './types';
 
 export interface Sides {
-  att: Army; attHelp: Army[];
-  def: Army | null; defHelp: Army[];
+  att: Army;
+  attHelp: Army[];
+  def: Army | null;
+  defHelp: Army[];
   city: City | null;
-  attFaction: number; defFaction: number;
+  attFaction: number;
+  defFaction: number;
 }
 
 /** Everyone who takes part: the two armies in contact plus friends standing next to the field. */
 export function sidesOf(s: GameState, e: Encounter): Sides {
-  const att = armyById(s, e.attacker)!, def = armyById(s, e.defender) ?? null, city = cityById(s, e.city) ?? null;
+  const att = armyById(s, e.attacker)!,
+    def = armyById(s, e.defender) ?? null,
+    city = cityById(s, e.city) ?? null;
   const defFaction = city ? city.owner : def!.owner;
-  const g = gridOf(s), ring = new Set(g.adj(e.tile));
+  const g = gridOf(s),
+    ring = new Set(g.adj(e.tile));
   const help = (f: number, main: Army | null): Army[] =>
-    s.armies.filter((a) => a.owner === f && a.kind === 'army' && a !== main && ring.has(a.tile) && !s.cities.some((c) => c.tile === a.tile && c.owner === f && c !== city));
-  return { att, attHelp: help(att.owner, att), def, defHelp: help(defFaction, def), city, attFaction: att.owner, defFaction };
+    s.armies.filter(
+      (a) =>
+        a.owner === f &&
+        a.kind === 'army' &&
+        a !== main &&
+        ring.has(a.tile) &&
+        !s.cities.some((c) => c.tile === a.tile && c.owner === f && c !== city),
+    );
+  return {
+    att,
+    attHelp: help(att.owner, att),
+    def,
+    defHelp: help(defFaction, def),
+    city,
+    attFaction: att.owner,
+    defFaction,
+  };
 }
 
 function modsFor(s: GameState, f: number, level: number): SideMods {
@@ -28,7 +65,10 @@ function modsFor(s: GameState, f: number, level: number): SideMods {
   return {
     atk: level * 1.5,
     armorMul: fac.techs.includes('steel') ? 1.1 : 1,
-    morale: (fac.civ === 'macedon' ? 8 : 0) + level * 2 + (!fac.human && f !== s.raiders && s.difficulty === 'hard' ? 4 : 0),
+    morale:
+      (fac.civ === 'macedon' ? 8 : 0) +
+      level * 2 +
+      (!fac.human && f !== s.raiders && s.difficulty === 'hard' ? 4 : 0),
     chargeMul: fac.civ === 'gaul' ? 1.25 : 1,
     rangeMul: fac.civ === 'persia' ? 1.15 : 1,
     ammoMul: fac.civ === 'persia' ? 1.3 : 1,
@@ -36,11 +76,14 @@ function modsFor(s: GameState, f: number, level: number): SideMods {
 }
 
 export function buildSetup(s: GameState, e: Encounter): BattleSetup {
-  const d = sidesOf(s, e), t = s.tiles[e.tile];
+  const d = sidesOf(s, e),
+    t = s.tiles[e.tile];
   const side = (f: number, main: Army | null, help: Army[], city: City | null): SideSetup => {
-    const civ = civOf(s, f), units: UnitSetup[] = [];
+    const civ = civOf(s, f),
+      units: UnitSetup[] = [];
     for (const a of main ? [main, ...help] : help)
-      for (const r of a.regs) if (units.length < BATTLE_CAP) units.push({ regId: r.id, type: r.type, men: r.men, xp: r.xp });
+      for (const r of a.regs)
+        if (units.length < BATTLE_CAP) units.push({ regId: r.id, type: r.type, men: r.men, xp: r.xp });
     if (city) {
       for (let i = 0; i < militia(city) && units.length < BATTLE_CAP; i++) {
         const men = Math.round(UNITS.militia.men * city.guard);
@@ -48,17 +91,35 @@ export function buildSetup(s: GameState, e: Encounter): BattleSetup {
       }
     }
     const gen = (main ?? help[0])?.general ?? null;
-    return { faction: f, civ: civ.id, name: civ.name, color: civ.color, accent: civ.accent, general: gen ? { name: gen.name, level: gen.level } : null, units, mods: modsFor(s, f, gen?.level ?? 0) };
+    return {
+      faction: f,
+      civ: civ.id,
+      name: civ.name,
+      color: civ.color,
+      accent: civ.accent,
+      general: gen ? { name: gen.name, level: gen.level } : null,
+      units,
+      mods: modsFor(s, f, gen?.level ?? 0),
+    };
   };
-  const attS = side(d.attFaction, d.att, d.attHelp, null), defS = side(d.defFaction, d.def, d.defHelp, d.city);
+  const attS = side(d.attFaction, d.att, d.attHelp, null),
+    defS = side(d.defFaction, d.def, d.defHelp, d.city);
   const biome: Biome = t.t === 'coast' || t.t === 'ocean' ? 'grass' : t.t;
   return {
     seed: withRng(s, (r) => r.int(1e9)),
     sides: [attS, defS],
     player: s.factions[d.attFaction].human ? 0 : s.factions[d.defFaction].human ? 1 : -1,
-    biome, hills: t.hill, forest: t.forest,
+    biome,
+    hills: t.hill,
+    forest: t.forest,
     city: d.city ? { name: d.city.name, walls: d.city.buildings.includes('walls'), pop: d.city.pop } : null,
-    title: d.city ? `Assault on ${d.city.name}` : t.hill ? 'Battle in the hills' : t.forest ? 'Battle in the woods' : `Battle on the ${t.t === 'grass' ? 'grassland' : t.t}`,
+    title: d.city
+      ? `Assault on ${d.city.name}`
+      : t.hill
+        ? 'Battle in the hills'
+        : t.forest
+          ? 'Battle in the woods'
+          : `Battle on the ${t.t === 'grass' ? 'grassland' : t.t}`,
   };
 }
 
@@ -90,7 +151,8 @@ export function autoResolve(s: GameState, setup: BattleSetup): BattleOutcome {
     const loss = [0, 0];
     loss[winner] = 0.05 + 0.5 * Math.pow(ratio, 1.6);
     loss[1 - winner] = 0.55 + 0.3 * (1 - ratio);
-    const men: Record<number, number> = {}, losses: [number, number] = [0, 0];
+    const men: Record<number, number> = {},
+      losses: [number, number] = [0, 0];
     setup.sides.forEach((sd, i) => {
       for (const u of sd.units) {
         const l = clamp(loss[i] * r.range(0.55, 1.45), 0, 1);
@@ -100,14 +162,24 @@ export function autoResolve(s: GameState, setup: BattleSetup): BattleOutcome {
       }
     });
     // Militia of both sides share negative ids only on the defending side, so the map is unambiguous.
-    return { winner, men, losses, kills: [losses[1], losses[0]], generalDead: [winner !== 0 && r.chance(0.3), winner !== 1 && r.chance(0.3)], auto: true };
+    return {
+      winner,
+      men,
+      losses,
+      kills: [losses[1], losses[0]],
+      generalDead: [winner !== 0 && r.chance(0.3), winner !== 1 && r.chance(0.3)],
+      auto: true,
+    };
   });
 }
 
 export function applyOutcome(s: GameState, e: Encounter, setup: BattleSetup, o: BattleOutcome): void {
   const d = sidesOf(s, e);
   const won = o.winner === 0;
-  const groups: [Army[], 0 | 1][] = [[[d.att, ...d.attHelp], 0], [[...(d.def ? [d.def] : []), ...d.defHelp], 1]];
+  const groups: [Army[], 0 | 1][] = [
+    [[d.att, ...d.attHelp], 0],
+    [[...(d.def ? [d.def] : []), ...d.defHelp], 1],
+  ];
 
   for (const [armies, side] of groups) {
     const victory = o.winner === side;
@@ -125,7 +197,8 @@ export function applyOutcome(s: GameState, e: Encounter, setup: BattleSetup, o: 
     if (o.generalDead[side] && armies[0]) {
       const old = armies[0].general.name;
       armies[0].general = { name: newGeneralName(s, armies[0].owner), level: 1, xp: 0 };
-      if (s.factions[armies[0].owner].human) log(s, `${old} fell in battle. ${armies[0].general.name} takes command.`, 'bad', e.tile);
+      if (s.factions[armies[0].owner].human)
+        log(s, `${old} fell in battle. ${armies[0].general.name} takes command.`, 'bad', e.tile);
     }
     for (const a of armies) if (!a.regs.length) removeArmy(s, a);
   }
@@ -133,13 +206,19 @@ export function applyOutcome(s: GameState, e: Encounter, setup: BattleSetup, o: 
 
   if (d.city) {
     const init = setup.sides[1].units.filter((u) => u.regId < 0);
-    const start = init.reduce((n, u) => n + u.men, 0), left = init.reduce((n, u) => n + (o.men[u.regId] ?? 0), 0);
+    const start = init.reduce((n, u) => n + u.men, 0),
+      left = init.reduce((n, u) => n + (o.men[u.regId] ?? 0), 0);
     d.city.guard = start ? clamp(d.city.guard * (left / start), 0.1, 1) : 0.1;
   }
 
   const names = `${civOf(s, d.attFaction).adj} attack ${d.city ? `on ${d.city.name}` : `on the ${civOf(s, d.defFaction).adj} army`}`;
   if (d.attFaction === 0 || d.defFaction === 0)
-    log(s, `${names} ${won ? 'succeeds' : 'is beaten back'}: ${o.losses[0]} attackers and ${o.losses[1]} defenders lost.`, (won ? d.attFaction : d.defFaction) === 0 ? 'good' : 'bad', e.tile);
+    log(
+      s,
+      `${names} ${won ? 'succeeds' : 'is beaten back'}: ${o.losses[0]} attackers and ${o.losses[1]} defenders lost.`,
+      (won ? d.attFaction : d.defFaction) === 0 ? 'good' : 'bad',
+      e.tile,
+    );
 
   if (won) {
     if (d.def && s.armies.includes(d.def)) retreat(s, d.def, d.att.tile);
@@ -151,7 +230,8 @@ export function applyOutcome(s: GameState, e: Encounter, setup: BattleSetup, o: 
         const loot = Math.min(80, Math.max(0, s.factions[d.defFaction].gold * 0.5));
         s.factions[d.defFaction].gold -= loot;
         d.city.unrest = 2;
-        if (d.defFaction === 0) log(s, `Raiders sack ${d.city.name} and carry off ${Math.round(loot)} gold.`, 'bad', d.city.tile);
+        if (d.defFaction === 0)
+          log(s, `Raiders sack ${d.city.name} and carry off ${Math.round(loot)} gold.`, 'bad', d.city.tile);
       } else captureCity(s, d.city, d.attFaction);
     }
     const raidedCity = d.city && d.attFaction === s.raiders;
@@ -163,9 +243,14 @@ export function applyOutcome(s: GameState, e: Encounter, setup: BattleSetup, o: 
         s.factions[d.attFaction].gold += 60;
         if (d.attFaction === 0) log(s, 'Raider camp burned. You recover 60 gold.', 'good', e.tile);
       }
-      for (const c of s.armies.filter((a) => a.tile === e.tile && a.kind !== 'army' && atWar(s, a.owner, d.attFaction))) {
-        if (c.kind === 'settler' && d.attFaction !== s.raiders) { c.owner = d.attFaction; c.path = []; c.mp = 0; }
-        else removeArmy(s, c);
+      for (const c of s.armies.filter(
+        (a) => a.tile === e.tile && a.kind !== 'army' && atWar(s, a.owner, d.attFaction),
+      )) {
+        if (c.kind === 'settler' && d.attFaction !== s.raiders) {
+          c.owner = d.attFaction;
+          c.path = [];
+          c.mp = 0;
+        } else removeArmy(s, c);
       }
     }
   }
@@ -176,11 +261,21 @@ export function applyOutcome(s: GameState, e: Encounter, setup: BattleSetup, o: 
 
 function retreat(s: GameState, a: Army, from: number): void {
   const g = gridOf(s);
-  const opts = g.adj(a.tile).filter((n) =>
-    stepCost(s, n, a.owner) < Infinity && !armyAt(s, n) && n !== from && !s.cities.some((c) => c.tile === n && c.owner !== a.owner)
-    && (tileFaction(s, n) < 0 || tileFaction(s, n) === a.owner || atWar(s, a.owner, tileFaction(s, n))));
+  const opts = g
+    .adj(a.tile)
+    .filter(
+      (n) =>
+        stepCost(s, n, a.owner) < Infinity &&
+        !armyAt(s, n) &&
+        n !== from &&
+        !s.cities.some((c) => c.tile === n && c.owner !== a.owner) &&
+        (tileFaction(s, n) < 0 || tileFaction(s, n) === a.owner || atWar(s, a.owner, tileFaction(s, n))),
+    );
   opts.sort((x, y) => g.dist(y, from) - g.dist(x, from));
-  if (!opts.length) { removeArmy(s, a); return; }
+  if (!opts.length) {
+    removeArmy(s, a);
+    return;
+  }
   a.tile = opts[0];
   a.mp = 0;
 }

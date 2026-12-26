@@ -2,7 +2,7 @@ import '@fontsource/marcellus/latin-400.css';
 import '@fontsource/alegreya-sans/latin-400.css';
 import '@fontsource/alegreya-sans/latin-500.css';
 import '@fontsource/alegreya-sans/latin-700.css';
-import './style.css';
+import './styles/index.css';
 import * as THREE from 'three';
 import { audio } from './audio';
 import { BattleScreen } from './battle/screen';
@@ -20,7 +20,13 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
-interface Screen { scene: THREE.Scene; camera: THREE.Camera; update(dt: number): void; resize(w: number, h: number): void; dispose(): void }
+interface Screen {
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+  update(dt: number): void;
+  resize(w: number, h: number): void;
+  dispose(): void;
+}
 
 /** A battle that plays itself behind the main menu. */
 class Backdrop implements Screen {
@@ -31,7 +37,11 @@ class Backdrop implements Screen {
   private next = 0;
   private t = 0;
   constructor() {
-    this.sim = new BattleSim({ ...quickSetup({ era: 'classical', place: 'hills', odds: 'even', civ: 'macedon', foe: 'persia' }), player: -1, seed: 4242 });
+    this.sim = new BattleSim({
+      ...quickSetup({ era: 'classical', place: 'hills', odds: 'even', civ: 'macedon', foe: 'persia' }),
+      player: -1,
+      seed: 4242,
+    });
     this.view = new BattleView(this.sim, document.createElement('div'), 0);
     this.view.rig.enabled = false;
     // Open on lines about to meet rather than on an empty hillside.
@@ -41,17 +51,26 @@ class Backdrop implements Screen {
     while (this.sim.time < 5) this.tick();
     this.aim(true);
   }
-  get scene(): THREE.Scene { return this.view.scene; }
-  get camera(): THREE.Camera { return this.view.rig.camera; }
+  get scene(): THREE.Scene {
+    return this.view.scene;
+  }
+  get camera(): THREE.Camera {
+    return this.view.rig.camera;
+  }
   private tick(): void {
-    if (this.sim.time >= this.next) { this.next = this.sim.time + 1; for (const a of this.ais) a.update(); }
+    if (this.sim.time >= this.next) {
+      this.next = this.sim.time + 1;
+      for (const a of this.ais) a.update();
+    }
     this.sim.step();
     this.sim.events.length = 0;
   }
   private aim(jump: boolean): void {
     const live = this.sim.units.filter((u) => u.state === 'ready' && u.def.cls !== 'siege');
     if (!live.length) return;
-    const yaw = 0.75 + this.t * 0.012, x = live.reduce((n, u) => n + u.cx, 0) / live.length, z = live.reduce((n, u) => n + u.cz, 0) / live.length;
+    const yaw = 0.75 + this.t * 0.012,
+      x = live.reduce((n, u) => n + u.cx, 0) / live.length,
+      z = live.reduce((n, u) => n + u.cz, 0) / live.length;
     // Keep the fighting right of the menu.
     const args = [x - Math.cos(yaw) * 14, z + Math.sin(yaw) * 14, 52, yaw] as const;
     if (jump) this.view.rig.jump(...args);
@@ -59,13 +78,20 @@ class Backdrop implements Screen {
   }
   update(dt: number): void {
     this.acc = Math.min(this.acc + dt, 0.2);
-    while (this.acc >= 0.05) { this.acc -= 0.05; this.tick(); }
+    while (this.acc >= 0.05) {
+      this.acc -= 0.05;
+      this.tick();
+    }
     this.t += dt;
     this.aim(false);
     this.view.render(this.acc / 0.05, dt, dt);
   }
-  resize(w: number, h: number): void { this.view.rig.resize(w, h); }
-  dispose(): void { this.view.dispose(); }
+  resize(w: number, h: number): void {
+    this.view.rig.resize(w, h);
+  }
+  dispose(): void {
+    this.view.dispose();
+  }
 }
 
 let screen: Screen | null = null;
@@ -90,32 +116,47 @@ function openMenu(): void {
   closeMenu = mainMenu({
     start: (o) => openCampaign(newGame(o)),
     resume: openCampaign,
-    quick: (b) => { clear(); const bs = new BattleScreen(b, canvas, () => openMenu()); show(bs); },
+    quick: (b) => {
+      clear();
+      const bs = new BattleScreen(b, canvas, () => openMenu());
+      show(bs);
+    },
   });
 }
 function openCampaign(s: GameState): void {
   clear();
   campaign = new CampaignScreen(s, canvas, {
-    quit: openMenu, restart: openCampaign, help: howToPlay,
-    battle: (setup: BattleSetup) => new Promise<BattleOutcome>((res) => {
-      const map = campaign!;
-      const b: BattleScreen = new BattleScreen(setup, canvas, (o) => { b.dispose(); show(map); res(o); });
-      show(b);
-    }),
+    quit: openMenu,
+    restart: openCampaign,
+    help: howToPlay,
+    battle: (setup: BattleSetup) =>
+      new Promise<BattleOutcome>((res) => {
+        const map = campaign!;
+        const b: BattleScreen = new BattleScreen(setup, canvas, (o) => {
+          b.dispose();
+          show(map);
+          res(o);
+        });
+        show(b);
+      }),
   });
   show(campaign);
 }
 
 /** Render scale; drops automatically when the GPU cannot keep up. */
 let scale = Math.min(window.devicePixelRatio, 1.5);
-let slow = 0, seen = 0;
+let slow = 0,
+  seen = 0;
 function adapt(ms: number): void {
   // Very long gaps mean the tab was hidden or throttled, not that drawing is slow.
   if (ms > 200) return;
   seen++;
   if (ms > 24) slow++;
   if (seen < 90) return;
-  if (slow > 45 && scale > 0.8) { scale = Math.max(0.8, scale - 0.2); resize(); }
+  if (slow > 45 && scale > 0.8) {
+    scale = Math.max(0.8, scale - 0.2);
+    resize();
+  }
   seen = slow = 0;
 }
 function resize(): void {
@@ -139,4 +180,22 @@ renderer.setAnimationLoop((now: number) => {
 });
 openMenu();
 
-if (import.meta.env.DEV) Object.assign(window, { hexarch: { get screen() { return screen; }, get campaign() { return campaign; }, renderer, openCampaign, newGame, quickSetup, BattleScreen, show, clear, canvas } });
+if (import.meta.env.DEV)
+  Object.assign(window, {
+    hexarch: {
+      get screen() {
+        return screen;
+      },
+      get campaign() {
+        return campaign;
+      },
+      renderer,
+      openCampaign,
+      newGame,
+      quickSetup,
+      BattleScreen,
+      show,
+      clear,
+      canvas,
+    },
+  });
