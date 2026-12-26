@@ -55,4 +55,7 @@ const P: Record<string, string> = {
 export const icon = (id: string, cls = ''): string =>
   `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[id] ?? P.star}</svg>`;
 export const unitIcon = (type: string, cls = ''): string =>
-  icon(type === 'general' || type === 'settler' || type === 'scout' ? type : UNITS[type].cls, cls);
+  icon(
+    type === 'general' || type === 'settler' || type === 'scout' ? type : (UNITS[type]?.cls ?? 'infantry'),
+    cls,
+  );

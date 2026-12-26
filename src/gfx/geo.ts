@@ -19,7 +19,24 @@ export class GeoBuilder {
   private part: number[] = [];
   private pivot: number[] = [];
   private team: number[] = [];
+  private frame = new THREE.Matrix4();
 
+  /** Whatever `draw` adds is moved by `p`, turned by `ry` and scaled by `s`, pivots included. */
+  within(o: { p?: [number, number, number]; ry?: number; s?: number }, draw: () => void): this {
+    const outer = this.frame;
+    this.frame = outer
+      .clone()
+      .multiply(
+        new THREE.Matrix4().compose(
+          new THREE.Vector3(...(o.p ?? [0, 0, 0])),
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.ry ?? 0),
+          new THREE.Vector3().setScalar(o.s ?? 1),
+        ),
+      );
+    draw();
+    this.frame = outer;
+    return this;
+  }
   add(geo: THREE.BufferGeometry, color: number, o: PartOpts = {}): this {
     const g = geo.index ? geo.toNonIndexed() : geo;
     const m = new THREE.Matrix4().compose(
@@ -27,18 +44,18 @@ export class GeoBuilder {
       new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.r ?? [0, 0, 0]))),
       new THREE.Vector3(...(o.s ?? [1, 1, 1])),
     );
-    g.applyMatrix4(m);
+    g.applyMatrix4(m.premultiply(this.frame));
     g.computeVertexNormals();
     const c = new THREE.Color(color),
       a = g.attributes.position,
       n = g.attributes.normal,
-      pv = o.pivot ?? [0, 0, 0];
+      pv = new THREE.Vector3(...(o.pivot ?? [0, 0, 0])).applyMatrix4(this.frame);
     for (let i = 0; i < a.count; i++) {
       this.pos.push(a.getX(i), a.getY(i), a.getZ(i));
       this.nor.push(n.getX(i), n.getY(i), n.getZ(i));
       this.col.push(c.r, c.g, c.b);
       this.part.push(o.part ?? 0);
-      this.pivot.push(pv[0], pv[1], pv[2]);
+      this.pivot.push(pv.x, pv.y, pv.z);
       this.team.push(o.team ?? 0);
     }
     return this;
@@ -51,6 +68,11 @@ export class GeoBuilder {
   }
   ico(r: number, color: number, o?: PartOpts, detail = 0): this {
     return this.add(new THREE.IcosahedronGeometry(r, detail), color, o);
+  }
+  /** A flat piece cut to an outline in x and y, `d` thick from z = 0 forwards. */
+  slab(outline: [number, number][], d: number, color: number, o?: PartOpts): this {
+    const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
+    return this.add(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false }), color, o);
   }
   build(animated = false): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
