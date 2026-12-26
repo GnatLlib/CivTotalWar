@@ -1,4 +1,7 @@
+import { TRAIT } from '../data/traits';
+import { standsOff } from './kinds';
 import { ALIVE, type BattleSim, type BUnit } from './sim';
+import { has, stealth } from './traits';
 
 /** Every number behind hiding and ambushes. Distances are metres between the edges of two regiments. */
 export const STEALTH = {
@@ -28,6 +31,9 @@ export const STEALTH = {
   scouts: 120,
 } as const;
 
+/** Share of this regiment's men who must stand in the woods. */
+export const coverOf = (u: BUnit): number => (has(u, 'woodsman') ? TRAIT.woodsman.cover : STEALTH.cover);
+
 /** Whether the regiment's position and behaviour let it hide, leaving aside who is near enough to see it. */
 export function inCover(sim: BattleSim, u: BUnit): boolean {
   if (u.state !== 'ready' || u.def.cls === 'siege' || sim.exposed[u.side]) return false;
@@ -40,7 +46,7 @@ export function inCover(sim: BattleSim, u: BUnit): boolean {
       n++;
       if (sim.field.inWood(sim.px[i], sim.pz[i])) wood++;
     }
-  return n > 0 && wood >= n * STEALTH.cover;
+  return n > 0 && wood >= n * coverOf(u);
 }
 function nearestFoe(sim: BattleSim, u: BUnit): number {
   let near = 1e9;
@@ -55,7 +61,8 @@ export const unseen = (sim: BattleSim, u: BUnit): boolean => u.hidden && u.side 
 
 /** Before the battle, whoever stands in the woods is hidden. */
 export function deployStealth(sim: BattleSim): void {
-  for (const u of sim.units) u.hidden = inCover(sim, u) && nearestFoe(sim, u) > STEALTH.spotStill;
+  for (const u of sim.units)
+    u.hidden = inCover(sim, u) && nearestFoe(sim, u) > STEALTH.spotStill * stealth(u);
 }
 
 /** Twice a second: who slips out of sight, who shows himself and who is spotted. */
@@ -69,7 +76,7 @@ export function updateStealth(sim: BattleSim, dt: number): void {
       continue;
     }
     const near = nearestFoe(sim, u),
-      spot = u.moving ? STEALTH.spotMoving : STEALTH.spotStill;
+      spot = (u.moving ? STEALTH.spotMoving : STEALTH.spotStill) * stealth(u);
     if (u.hidden) {
       if (near < spot) discover(sim, u);
     } else if (near < spot * STEALTH.rehideMargin) u.coverT = 0;
@@ -96,7 +103,7 @@ function hide(sim: BattleSim, u: BUnit): void {
   // Pursuers go to where they last saw it; the rest let it go.
   for (const o of sim.units)
     if (o.order.type === 'attack' && o.order.target === u.id) {
-      if (o.guard || (o.def.range && o.ammo > 0)) sim.halt(o);
+      if (o.guard || standsOff(o)) sim.halt(o);
       else sim.orderMove(o, u.cx, u.cz);
     }
 }
@@ -121,7 +128,7 @@ export function discover(sim: BattleSim, u: BUnit): void {
  */
 export function springAmbush(sim: BattleSim, u: BUnit, t: BUnit, volley: boolean): void {
   u.surprise = 0;
-  if (t.state !== 'ready' || (volley && sim.gap(u, t) > STEALTH.volleyRange)) return;
+  if (t.state !== 'ready' || has(t, 'dauntless') || (volley && sim.gap(u, t) > STEALTH.volleyRange)) return;
   const s = volley ? STEALTH.volleyShock : STEALTH.shock[sim.unitAspect(t, u.cx, u.cz)];
   t.morale -= Math.max(0, s - t.shock);
   t.shock = Math.max(t.shock, s);

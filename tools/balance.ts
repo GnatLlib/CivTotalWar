@@ -1,6 +1,8 @@
 import { BattleSim, type BUnit } from '../src/battle/sim';
 import { NO_MODS, type BattleSetup, type SideSetup } from '../src/battle/types';
+import { BattleAI } from '../src/battle/ai';
 import { ARMY_BOOKS } from '../src/data/armies';
+import { book, type UnitRow } from '../src/data/armies/kit';
 import { gainOf, gearFor } from '../src/data/gear';
 import { fire, melee, rating } from '../src/data/rating';
 import { GAIN, STRENGTH } from '../src/data/tiers';
@@ -69,6 +71,146 @@ export function gauge(id: string, foe: string, pairs = 3): number {
   return 2 ** ((lo + hi) / 2);
 }
 const say = (i: number, s: string): void => console.log(`${i}|${s}`);
+
+/** Regiments of every kind that no common one stands for, built as the nations' files build theirs. */
+const LOOK = {
+    helmet: 'iron',
+    shield: 'round',
+    weapon: 'sword',
+    armour: 'mail',
+    cloth: 'team',
+    legs: 0,
+  } as const,
+  row = (id: string, r: Partial<UnitRow>): UnitRow => ({
+    id,
+    name: id,
+    cls: 'infantry',
+    tier: 3,
+    line: 'x',
+    look: LOOK,
+    atk: 34,
+    def: 32,
+    armor: 35,
+    dmg: 8,
+    charge: 8,
+    morale: 62,
+    desc: '',
+    ...r,
+  }),
+  RIDER = { cls: 'cavalry', atk: 28, def: 22, armor: 15, charge: 24, morale: 54 } as const,
+  BOW = { range: 95, ammo: 22, reload: 5.4, mdmg: 8, scatter: 4 },
+  DART = { range: 48, ammo: 6, reload: 4, mdmg: 14, scatter: 3.6 };
+const SAMPLES = book({
+  civ: 'try',
+  about: '',
+  unitLines: [],
+  gearLines: [],
+  gear: [],
+  banners: [],
+  armies: { early: [], classical: [], late: [] },
+  units: [
+    row('foot', {}),
+    row('spears', { cls: 'spear', atk: 23, def: 31, armor: 25, dmg: 6, vsCav: 16, morale: 55 }),
+    row('horse', { ...RIDER, look: { ...LOOK, mount: 'horse' } }),
+    row('camels', { ...RIDER, look: { ...LOOK, mount: 'camel' } }),
+    row('elephants', {
+      ...RIDER,
+      look: { ...LOOK, mount: 'elephant' },
+      atk: 34,
+      def: 22,
+      armor: 30,
+      dmg: 24,
+      ap: 0.4,
+      charge: 44,
+    }),
+    row('chariots', {
+      ...RIDER,
+      look: { ...LOOK, mount: 'chariot' },
+      atk: 32,
+      armor: 20,
+      dmg: 14,
+      ap: 0.25,
+      charge: 42,
+    }),
+    row('horsebows', { ...RIDER, ...BOW, look: { ...LOOK, mount: 'horse', weapon: 'bow' }, charge: 12 }),
+    row('peltasts', { ...DART, look: { ...LOOK, weapon: 'javelin' }, atk: 27, def: 24, armor: 10 }),
+    row('pila', { ...DART, range: 32, ammo: 2, mdmg: 16, ap: 0.3 }),
+    row('legion', { ...DART, range: 32, ammo: 2, mdmg: 16, ap: 0.3, traits: ['volley'] }),
+  ],
+}).units;
+for (const d of SAMPLES) UNITS[d.id] = d;
+
+/** Whole battles led by the AI: how far the first side's three regiments of a kind carry the day, from -1 to 1. */
+function campaignMargin(id: string, men: number, fights: number): number {
+  let m = 0;
+  for (let i = 0; i < fights; i++) {
+    const mates = ['spearmen', 'spearmen', 'archers'],
+      army = (x: string, n: number): SideSetup => ({
+        ...side(x, n),
+        units: [
+          ...Array.from({ length: 3 }, () => ({ regId: 1, type: x, men: n, xp: 0 })),
+          ...mates.map((type) => ({ regId: 1, type, men: UNITS[type].men, xp: 0 })),
+        ],
+      });
+    const a = army(id, men),
+      b = army('swordsmen', UNITS.swordsmen.men),
+      swap = i % 2 === 1;
+    const sim = new BattleSim({
+      seed: 300 + (i >> 1) * 17,
+      sides: swap ? [b, a] : [a, b],
+      player: -1,
+      biome: 'grass',
+      hills: false,
+      forest: false,
+      city: null,
+      title: '',
+    });
+    const ais = [new BattleAI(sim, 0), new BattleAI(sim, 1)];
+    sim.start();
+    while (sim.phase !== 'over' && sim.time < 600) {
+      if (sim.tick % 20 === 0) for (const x of ais) x.update();
+      sim.step();
+      sim.events.length = 0;
+    }
+    const left = [0, 1].map((s) => {
+      const us = sim.units.filter((u) => u.side === s);
+      return us.reduce((n, u) => n + (u.state === 'ready' ? u.alive / u.men0 : 0), 0) / us.length;
+    });
+    m += ((left[0] - left[1]) * (swap ? -1 : 1)) / fights;
+  }
+  return m;
+}
+// node tools/run.mjs field: the same question asked of whole battles. The first lines are Swordsmen in other numbers.
+if (cmd === 'field') {
+  const jobs: [string, string, number][] = [
+    ...[0.5, 0.75, 1, 1.35, 1.8].map((k): [string, string, number] => [
+      `swordsmen x${k} = ${(rating(UNITS.swordsmen) * k).toFixed(1)}`,
+      'swordsmen',
+      Math.round(80 * k),
+    ]),
+    ...[...SAMPLES.map((d) => d.id), 'horsemen', 'cataphracts', 'archers', 'crossbows'].map(
+      (id): [string, string, number] => [`${id} rated ${rating(UNITS[id]).toFixed(1)}`, id, UNITS[id].men],
+    ),
+  ];
+  jobs.forEach(([name, id, men], i) => {
+    if (i % shards === shard) say(i, `${name.padEnd(32)} margin ${campaignMargin(id, men, 10).toFixed(2)}`);
+  });
+}
+
+// node tools/run.mjs kinds: rated strength of new kinds of regiment against the strength shown in duels
+if (cmd === 'kinds')
+  [...SAMPLES.map((d) => d.id), 'swordsmen', 'spearmen', 'horsemen', 'cataphracts'].forEach((id, i) => {
+    if (i % shards !== shard) return;
+    const g = ['warband', 'spearmen', 'swordsmen', 'heavy', 'horsemen', 'archers'].map((f) =>
+        gauge(id, f, 2),
+      ),
+      eq = Math.cbrt(g[0] * 10 * g[2] * 18 * g[3] * 28),
+      r = rating(UNITS[id]);
+    say(
+      i,
+      `${id.padEnd(16)} rated ${r.toFixed(1).padStart(5)}  head-on ${eq.toFixed(1).padStart(5)}  ratio ${(eq / r).toFixed(2)}  against warband, spearmen, swordsmen, heavy, horsemen, archers: ${g.map((x) => x.toFixed(2)).join(' ')}`,
+    );
+  });
 
 if (cmd === 'fit') {
   const v = (id: string, base: string, d: Partial<UnitDef>): string => {

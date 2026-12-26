@@ -1,8 +1,11 @@
 import { clamp } from '../core/noise';
 import { Rng } from '../core/rng';
+import { charge, leadRiders, leadThrowers, shootsFirst } from './ai-shooters';
 import { FIELD_D, FIELD_W } from './field';
+import { isElephant, stopsHorse } from './kinds';
 import { angleTo, HOME, type BattleSim, type BUnit } from './sim';
-import { STEALTH } from './stealth';
+import { coverOf, STEALTH } from './stealth';
+import { has } from './traits';
 
 const isFoot = (u: BUnit): boolean => u.def.cls === 'infantry' || u.def.cls === 'spear';
 const isHorse = (u: BUnit): boolean => u.def.cls === 'cavalry';
@@ -57,26 +60,33 @@ export class BattleAI {
       return;
     }
     const dir = side === 0 ? -1 : 1; // direction of the enemy along z
+    const wall = sim.field.wall;
+    const breached = !wall || wall.segs.some((s) => s.open);
     const foot = mine.filter(isFoot),
-      bows = mine.filter((u) => u.def.cls === 'missile'),
+      // Outside a city, riders who shoot can only do what archers do until there is a way in.
+      bows = mine.filter(
+        (u) => u.def.cls === 'missile' || (side === 0 && !breached && isHorse(u) && shootsFirst(u)),
+      ),
       horse = mine.filter((u) => isHorse(u) && !u.general),
       guns = mine.filter((u) => u.def.cls === 'siege');
     const gen = mine.find((u) => u.general);
     const gap = (a: BUnit): number => Math.min(...foes.map((f) => sim.gap(a, f)));
-    const lineDist = foot.length ? Math.min(...foot.map(gap)) : Math.min(...mine.map(gap));
+    // Javelin men run ahead of the line, which does not follow them in.
+    const solid = foot.filter((u) => !shootsFirst(u)),
+      line = solid.length ? solid : foot;
+    const lineDist = line.length ? Math.min(...line.map(gap)) : Math.min(...mine.map(gap));
 
     const shoot = (us: BUnit[]): number =>
       us.reduce(
-        (n, u) => n + (u.ammo > 0 && u.def.range ? u.alive * u.def.mdmg * (u.ammo / u.maxAmmo) : 0),
+        (n, u) =>
+          n +
+          (u.ammo > 0 && u.def.range && !has(u, 'volley') ? u.alive * u.def.mdmg * (u.ammo / u.maxAmmo) : 0),
         0,
       );
     const myFire = shoot(mine),
       theirFire = shoot(foes);
     const hurt = mine.some((u) => u.fired > 0.15);
     if (hurt && this.firstShot < 0) this.firstShot = sim.time;
-
-    const wall = sim.field.wall;
-    const breached = !wall || wall.segs.some((s) => s.open);
 
     if (!this.committed) {
       if (side === 0) {
@@ -111,9 +121,15 @@ export class BattleAI {
       if (
         u.order.type === 'attack' &&
         sim.units[u.order.target].state === 'ready' &&
-        (u.melee > 0 || sim.time < (this.sprung.get(u.id) ?? 0) || sim.gap(u, sim.units[u.order.target]) < 40)
+        (u.melee > 0 ||
+          sim.time < (this.sprung.get(u.id) ?? 0) ||
+          ((wall || !shootsFirst(u)) && sim.gap(u, sim.units[u.order.target]) < 40))
       )
         continue;
+      if (!wall && shootsFirst(u)) {
+        leadThrowers(sim, u, foes, foot, claimed, this.committed || (side === 0 && lineDist < 115));
+        continue;
+      }
       const d = gap(u);
       const inside = !wall || side === 0 || foes.some((f) => f.cz < wall.z + 3 && sim.gap(u, f) < 60);
       if (this.committed && (side === 1 ? inside && (d < 60 || !wall) : true)) {
@@ -122,7 +138,7 @@ export class BattleAI {
           foes,
           claimed,
           (f) =>
-            (isHorse(f) ? (u.def.cls === 'spear' ? -8 : 45) : 0) +
+            (isHorse(f) ? (stopsHorse(u.def) ? -8 : f.bulk > 1 ? 10 : 45) : 0) +
             (wall && side === 1 && f.cz > wall.z ? 400 : 0),
         );
         if (t) {
@@ -212,8 +228,18 @@ export class BattleAI {
     }
 
     // --- horse ---
-    const battleOn = foot.some((u) => u.melee > 0) || foot.length === 0;
-    for (const u of horse) this.cavalry(u, foes, battleOn || (this.committed && lineDist < 60), claimed);
+    const battleOn = foot.some((u) => u.melee > 0) || foot.length === 0,
+      go = battleOn || (this.committed && lineDist < 60);
+    for (const u of horse) {
+      if (bows.includes(u)) continue;
+      if (shootsFirst(u) && !wall) this.riders(u, foes, go, claimed);
+      else {
+        // Defenders of a city shoot from behind the wall until someone is through it.
+        if (wall && side === 1 && !foes.some((f) => f.cz < wall.z + 3)) continue;
+        if (u.def.range && go) u.fireAtWill = false;
+        this.cavalry(u, foes, go, claimed);
+      }
+    }
 
     // --- general ---
     if (gen) {
@@ -223,7 +249,7 @@ export class BattleAI {
       const near = foes.slice().sort((a, b) => sim.gap(gen, a) - sim.gap(gen, b))[0];
       if (
         mine.every((u) => u === gen || u.def.cls === 'siege') ||
-        (winning && near && near.melee > 0 && near.def.cls !== 'spear')
+        (winning && near && near.melee > 0 && !stopsHorse(near.def))
       ) {
         if (near) sim.orderAttack(gen, near);
       } else if (gen.order.type !== 'attack' || !battleOn) {
@@ -259,6 +285,9 @@ export class BattleAI {
     const want = Math.min(2, Math.floor((foot.length + horse.length) / 4));
     rng.shuffle(strikers);
     rng.shuffle(horse);
+    const woods = (a: BUnit, b: BUnit): number => Number(has(b, 'woodsman')) - Number(has(a, 'woodsman'));
+    strikers.sort(woods);
+    horse.sort(woods);
     const pool = strikers.flatMap((u, i) => (horse[i] ? [u, horse[i]] : [u])).slice(0, want);
     if (!pool.length || foot.length < 3) return;
     sim.deploy(side, pool);
@@ -288,7 +317,7 @@ export class BattleAI {
     let n = 0;
     for (const [lat, fwd] of slots)
       if (this.sim.field.inWood(x + lat, z + fwd) && this.sim.field.inWood(x - lat, z - fwd)) n++;
-    return n >= slots.length * Math.min(1, STEALTH.cover + 0.1);
+    return n >= slots.length * Math.min(1, coverOf(u) + 0.1);
   }
   /** Strike when a target is in reach and looking the other way, and never wait for ever. */
   private tendAmbush(foes: BUnit[]): void {
@@ -307,7 +336,7 @@ export class BattleAI {
         const edge = sim.gap(u, f) - u.radius - f.radius,
           open = f.melee > 0 || sim.unitAspect(f, u.cx, u.cz) > 0;
         if (edge > reach || (!open && edge > STEALTH.spotStill + 9)) continue;
-        const v = edge - (open ? 30 : 0) + (isHorse(u) && f.def.cls === 'spear' && !open ? 60 : 0);
+        const v = edge - (open ? 30 : 0) + (isHorse(u) && stopsHorse(f.def) && !open ? 60 : 0);
         if (v < bv) {
           bv = v;
           target = f;
@@ -316,7 +345,8 @@ export class BattleAI {
       if (!target && u.hidden && !late) continue;
       this.waiting.delete(u);
       if (!target || u.state !== 'ready') continue;
-      sim.orderAttack(u, target, true);
+      if (u.def.range) charge(sim, u, target);
+      else sim.orderAttack(u, target, true);
       this.sprung.set(u.id, sim.time + STEALTH.surprise + 2);
       if (isHorse(u)) this.stage.set(u.id, { goal: 'charge', target: target.id, until: sim.time + 30 });
       // The line goes in with the ambush.
@@ -393,15 +423,31 @@ export class BattleAI {
     return best;
   }
 
+  private riders(u: BUnit, foes: BUnit[], joined: boolean, claimed: Map<number, number>): void {
+    const { sim, stage } = this,
+      st = stage.get(u.id);
+    if (st?.goal === 'charge' && sim.time < st.until && sim.units[st.target].state === 'ready') {
+      this.cavalry(u, foes, joined, claimed);
+      return;
+    }
+    const prey = leadRiders(sim, u, foes, claimed, joined);
+    if (!prey) return;
+    claimed.set(prey.id, (claimed.get(prey.id) ?? 0) + 1);
+    charge(sim, u, prey);
+    stage.set(u.id, { goal: 'charge', target: prey.id, until: sim.time + 25 });
+  }
+
   private cavalry(u: BUnit, foes: BUnit[], go: boolean, claimed: Map<number, number>): void {
     const { sim, side, stage } = this,
       now = sim.time;
     const st = stage.get(u.id);
     const wall = sim.field.wall;
-    if (wall && side === 0 && !wall.segs.some((s) => s.open)) return;
+    // Elephants go straight at the enemy, and at a gate; they are too slow to ride round him and come again.
+    const brute = isElephant(u.def);
+    if (wall && side === 0 && !(brute && this.committed) && !wall.segs.some((s) => s.open)) return;
 
     // Pull out of a stalled melee and come again.
-    if (u.melee > 0 && u.impactT > 11 && u.impactT < 90 && st?.goal === 'charge') {
+    if (!brute && u.melee > 0 && u.impactT > 11 && u.impactT < 90 && st?.goal === 'charge') {
       const t = sim.units[st.target];
       if (t.state === 'ready' && !t.hidden && t.def.cls !== 'missile' && u.morale > 25) {
         const dx = u.cx - t.cx,
@@ -440,9 +486,9 @@ export class BattleAI {
     for (const f of foes) {
       if (wall && side === 1 && f.cz > wall.z) continue;
       let v = sim.gap(u, f) * 0.6 + (claimed.get(f.id) ?? 0) * 15;
-      if (f.def.cls === 'missile' || f.def.cls === 'siege') v -= 65;
-      if (f.melee > 0 && !isHorse(f)) v -= 35;
-      if (f.def.cls === 'spear') v += f.melee > 0 ? 10 : 90;
+      if (f.def.cls === 'missile' || f.def.cls === 'siege') v -= brute ? 15 : 65;
+      if (f.melee > 0 && !isHorse(f)) v -= brute ? 15 : 35;
+      if (stopsHorse(f.def)) v += f.melee > 0 ? 10 : brute ? 25 : 90;
       if (f === threat) v -= 40;
       if (v < bv) {
         bv = v;
@@ -455,7 +501,7 @@ export class BattleAI {
       dz = u.cz - best.cz,
       l = Math.hypot(dx, dz) || 1;
     const front = (Math.sin(best.face) * dx + Math.cos(best.face) * dz) / l;
-    if (front > 0.1 && !isHorse(best) && best.def.cls !== 'siege' && l > 30 && !wall) {
+    if (!brute && front > 0.1 && !isHorse(best) && best.def.cls !== 'siege' && l > 30 && !wall) {
       const s = Math.sin(best.face),
         c = Math.cos(best.face),
         lat = dx * -c + dz * s >= 0 ? 1 : -1;
