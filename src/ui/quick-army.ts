@@ -121,7 +121,8 @@ function overhang(types: string[], cls: UnitClass): number {
   const gap = LINE_GAP[cls];
   if (gap === undefined) return 0;
   const line = types.map((t) => UNITS[t]).filter((d) => d.cls === cls);
-  return line.reduce((w, d) => w + width(d) + gap, -gap) - FIELD_W;
+  // The outermost men stand half a metre inside the ends of the line.
+  return line.reduce((w, d) => w + width(d) + gap, -gap) - 1 - FIELD_W;
 }
 
 /** Why this side cannot take one more regiment of the type, or an empty string if it can. */

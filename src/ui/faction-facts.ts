@@ -305,7 +305,7 @@ export function carriers(g: Gear | Banner, civ: string): { units: UnitDef[]; gai
 export function gearPrice(g: Gear | Banner): { full: number; over: { name: string; cost: number }[] } {
   const full = g.price ?? 0,
     own = ARMY_BOOKS[g.civ ?? '']?.gear ?? [];
-  const from = 'kind' in g ? own.filter((p) => g.from?.includes(p.id)) : [];
+  const from = ('kind' in g ? (g.from ?? []) : []).map((id) => own.find((p) => p.id === id)!);
   return { full, over: from.map((p) => ({ name: p.name, cost: Math.max(1, full - (p.price ?? 0)) })) };
 }
 
