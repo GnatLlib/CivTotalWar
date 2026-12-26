@@ -5,6 +5,7 @@ import { detailTexture, disposeScene, GeoBuilder, rayGround } from '../gfx/geo';
 import { CameraRig } from '../gfx/rig';
 import { FIELD_D, FIELD_W } from './field';
 import { ALIVE, DEAD, DT, FLED, type BattleSim, type BUnit } from './sim';
+import { unseen } from './stealth';
 import type { Biome } from './types';
 
 const LOOK: Record<
@@ -618,11 +619,12 @@ export class BattleView {
           : 0;
       const canted =
         d.id === 'cataphracts' || d.id === 'horsemen' ? (u.charge > 0.5 ? 1 : wantReady) : wantReady;
-      const dusty = simDt > 0 && cav && u.moving && this.sim.setup.biome !== 'snow';
+      const gone = unseen(s, u);
+      const dusty = simDt > 0 && cav && u.moving && !gone && this.sim.setup.biome !== 'snow';
       for (let i = u.start; i < u.start + u.count; i++) {
         const k = this.slot[i],
           st = s.st[i];
-        if (st === FLED) {
+        if (st === FLED || (gone && st === ALIVE)) {
           b.hide(k);
           continue;
         }
@@ -667,9 +669,11 @@ export class BattleView {
       g.visible = u.state !== 'gone' && u.state !== 'shattered';
       if (!g.visible) return;
       const x = u.cx,
-        z = u.cz;
-      g.position.x += (x - g.position.x) * (fighting ? Math.min(1, dt * 4) : 1);
-      g.position.z += (z - g.position.z) * (fighting ? Math.min(1, dt * 4) : 1);
+        z = u.cz,
+        follow = fighting && !unseen(s, u) ? Math.min(1, dt * 4) : 1;
+      g.visible = !unseen(s, u);
+      g.position.x += (x - g.position.x) * follow;
+      g.position.z += (z - g.position.z) * follow;
       g.position.y = this.ground(g.position.x, g.position.z) + (u.def.cls === 'cavalry' ? 0.8 : 0);
       g.rotation.y = this.rig.yaw + Math.sin(now * 1.7 + i) * 0.18;
     });

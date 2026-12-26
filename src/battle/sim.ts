@@ -2,6 +2,7 @@ import { clamp } from '../core/noise';
 import { Rng } from '../core/rng';
 import { UNITS, type UnitDef } from '../data/units';
 import { FIELD_D, FIELD_W, Field } from './field';
+import { deployStealth, discover, emerge, springAmbush, STEALTH, updateStealth } from './stealth';
 import type { BattleOutcome, BattleSetup } from './types';
 
 export const DT = 0.05;
@@ -78,6 +79,14 @@ export interface BUnit {
   killsRecent: number;
   rally: number;
   rallyCd: number;
+  /** Out of the enemy's sight in the woods; see stealth.ts. */
+  hidden: boolean;
+  /** How long it has been ready to slip back into hiding. */
+  coverT: number;
+  /** Seconds left in which an attack counts as an ambush. */
+  surprise: number;
+  /** Morale lost to an ambush, wearing off. */
+  shock: number;
 }
 
 export type SimEvent =
@@ -89,7 +98,13 @@ export type SimEvent =
   | { type: 'rout'; unit: number }
   | { type: 'rallied'; unit: number }
   | { type: 'general'; side: 0 | 1 }
-  | { type: 'breach'; seg: number };
+  | { type: 'breach'; seg: number }
+  /** An attack from hiding struck its target. */
+  | { type: 'ambush'; unit: number; target: number }
+  /** The enemy spotted a hidden regiment. */
+  | { type: 'discovered'; unit: number }
+  /** Scouts found all of this side's hidden regiments. */
+  | { type: 'scouted'; side: 0 | 1 };
 
 export const fwdX = (f: number): number => Math.sin(f);
 export const fwdZ = (f: number): number => Math.cos(f);
@@ -157,6 +172,11 @@ export class BattleSim {
   winner: 0 | 1 = 1;
   generalDead: [boolean, boolean] = [false, false];
   generalDeadAt: [number, number] = [-999, -999];
+  /** Seconds each side has gone without seeing an enemy. */
+  readonly blind: [number, number] = [0, 0];
+  /** Sides found by scouts, which cannot hide any more. */
+  readonly exposed: [boolean, boolean] = [false, false];
+  private placed = false;
   private endT = 0;
   events: SimEvent[] = [];
   readonly rng: Rng;
@@ -221,6 +241,10 @@ export class BattleSim {
           killsRecent: 0,
           rally: 0,
           rallyCd: 0,
+          hidden: false,
+          coverT: 0,
+          surprise: 0,
+          shock: 0,
         });
         this.startMen[side] += u.men;
         n += u.men;
@@ -263,13 +287,15 @@ export class BattleSim {
     }
     this.deploy(0);
     this.deploy(1);
+    this.placed = true;
+    deployStealth(this);
   }
 
   // ---------- setup ----------
 
-  /** Default battle line: foot in the centre, bows behind, horse on the wings. */
-  deploy(side: 0 | 1): void {
-    const us = this.units.filter((u) => u.side === side),
+  /** Default battle line: foot in the centre, bows behind, horse on the wings. Leaves out regiments posted apart. */
+  deploy(side: 0 | 1, apart: BUnit[] = []): void {
+    const us = this.units.filter((u) => u.side === side && !apart.includes(u)),
       dir = side === 0 ? 1 : -1;
     const walls = this.field.wall !== null;
     const front = side === 0 ? (walls ? 92 : 66) : walls ? 44 : 66;
@@ -326,6 +352,7 @@ export class BattleSim {
       this.vx[i] = this.vz[i] = 0;
     }
     this.centre(u);
+    if (this.placed && this.phase === 'deploy') deployStealth(this);
   }
   /** Player deployment is limited to a strip on their own side. */
   inDeployZone(side: 0 | 1, z: number): boolean {
@@ -333,6 +360,7 @@ export class BattleSim {
     return d > (this.field.wall ? (side === 0 ? 70 : 28) : 44) && d < FIELD_D / 2 - 8;
   }
   start(): void {
+    deployStealth(this);
     this.phase = 'fight';
   }
 
@@ -423,7 +451,7 @@ export class BattleSim {
     this.layout(u);
   }
   orderAttack(u: BUnit, target: BUnit, run = true): void {
-    if (!this.canOrder(u) || this.phase === 'deploy') return;
+    if (!this.canOrder(u) || this.phase === 'deploy' || target.hidden) return;
     if (u.order.type === 'attack' && u.order.target === target.id && u.run === run) return;
     u.order = { type: 'attack', target: target.id };
     u.run = run;
@@ -515,6 +543,7 @@ export class BattleSim {
 
   /** Twice-a-second decisions: morale, nearest enemies, what to shoot at. */
   private think(dt: number): void {
+    updateStealth(this, dt);
     const lost = [0, 1].map(
       (s) =>
         1 -
@@ -529,7 +558,7 @@ export class BattleSim {
         support = 0,
         crowd = 0;
       for (const o of this.units) {
-        if (o === u || o.state === 'gone') continue;
+        if (o === u || o.state === 'gone' || (o.hidden && o.side !== u.side)) continue;
         const d = Math.hypot(o.cx - u.cx, o.cz - u.cz);
         if (o.side !== u.side) {
           const gap = Math.max(0, d - o.radius - u.radius);
@@ -563,7 +592,8 @@ export class BattleSim {
         Math.min(3, routNear) * 3.5 +
         Math.min(3, support) * 3 -
         Math.max(0, crowd - 1 - support) * 5 -
-        u.fatigue * 12 +
+        u.fatigue * 12 -
+        u.shock +
         (gNear ? 10 : 0) +
         (u.rally > 0 ? 16 : 0) +
         clamp((u.killsRecent - u.recent) * 60, -8, 14) -
@@ -623,7 +653,7 @@ export class BattleSim {
         } else if (u.fireAtWill && u.order.type === 'idle') {
           let bv = 1e9;
           for (const o of this.units) {
-            if (o.side === u.side || o.state !== 'ready') continue;
+            if (o.side === u.side || o.state !== 'ready' || o.hidden) continue;
             const d = this.gap(u, o);
             if (d > range || d < u.def.minRange) continue;
             const v = d + (o.melee > 0 ? 90 : 0) - (o.def.cls === 'cavalry' ? 12 : 0);
@@ -662,6 +692,7 @@ export class BattleSim {
     u.order = { type: 'idle' };
     u.melee = 0;
     u.charge = 0;
+    u.hidden = false;
     this.release(u);
     this.events.push({ type: 'rout', unit: u.id });
   }
@@ -723,7 +754,7 @@ export class BattleSim {
       let best: BUnit | null = null,
         bd = 88;
       for (const u of this.units) {
-        if (u.side !== 0 || u.state !== 'ready') continue;
+        if (u.side !== 0 || u.state !== 'ready' || u.hidden) continue;
         const d = Math.hypot(u.cx - t.x, u.cz - w.z);
         if (d < bd) {
           bd = d;
@@ -964,6 +995,9 @@ export class BattleSim {
             toSlot = false;
             look = angleTo(dx, dz);
             u.melee = 2.5;
+            if (u.hidden) emerge(u);
+            if (u.surprise > 0 && u.order.type === 'attack')
+              springAmbush(this, u, this.units[this.unit[t]], false);
             if (cav && u.charge > 0.8 && !this.hitDone[i]) {
               this.hitDone[i] = 1;
               if (u.impactT > 6) {
@@ -1079,7 +1113,8 @@ export class BattleSim {
         b = this.cellStart[gz * GX + x1 + 1];
       for (let k = a; k < b; k++) {
         const j = this.cellItems[k];
-        if (this.units[this.unit[j]].side === side) continue;
+        const o = this.units[this.unit[j]];
+        if (o.side === side || o.hidden) continue;
         const dx = this.px[j] - x,
           dz = this.pz[j] - z;
         const d = Math.hypot(dx, dz) + this.pressure[j] * 0.7;
@@ -1101,7 +1136,7 @@ export class BattleSim {
     const dot = (Math.sin(this.yaw[t]) * dx + Math.cos(this.yaw[t]) * dz) / l;
     return dot > 0.35 ? 0 : dot > -0.45 ? 1 : 2;
   }
-  private unitAspect(t: BUnit, x: number, z: number): 0 | 1 | 2 {
+  unitAspect(t: BUnit, x: number, z: number): 0 | 1 | 2 {
     const dx = x - t.cx,
       dz = z - t.cz,
       l = Math.hypot(dx, dz) || 1;
@@ -1132,7 +1167,8 @@ export class BattleSim {
     const asp = e.state === 'ready' ? this.aspect(i, t) : 2;
     const def =
       (ed.def + e.xp * 2 + (e.formation === 'wall' ? 12 : 0) + (e.formation === 'loose' ? -6 : 0)) *
-      (asp === 0 ? 1 : asp === 1 ? 0.55 : 0.2);
+      (asp === 0 ? 1 : asp === 1 ? 0.55 : 0.2) *
+      (1 - e.shock * STEALTH.shockDefence);
     if (this.unitAspect(e, this.px[i], this.pz[i]) === 2) e.flanked = Math.min(1.4, e.flanked + 1.1 / e.men0);
     else if (this.unitAspect(e, this.px[i], this.pz[i]) === 1 && asp > 0)
       e.flanked = Math.min(0.7, e.flanked + 0.5 / e.men0);
@@ -1178,6 +1214,8 @@ export class BattleSim {
     if (this.hp[t] > 0) return;
     this.st[t] = DEAD;
     this.dead[t] = 0;
+    // A stray missile that finds a hidden regiment gives it away.
+    if (e.hidden) discover(this, e);
     this.setTarget(t, -1);
     e.alive--;
     e.recent += 1 / e.men0;
@@ -1204,6 +1242,8 @@ export class BattleSim {
     const breach = u.order.type === 'breach' && !u.moving ? u.order.seg : -1;
     if (breach < 0 && u.shoot < 0) return;
     if (this.vx[i] ** 2 + this.vz[i] ** 2 > 1) return;
+    if (u.hidden) emerge(u);
+    if (u.surprise > 0 && u.shoot >= 0) springAmbush(this, u, this.units[u.shoot], true);
     this.cd[i] = u.def.reload * this.rng.range(0.85, 1.2) * (1 + 0.25 * u.fatigue);
     this.atk[i] = 0;
     u.ammo = Math.max(0, u.ammo - 1 / Math.max(1, u.alive));
@@ -1467,6 +1507,7 @@ export class BattleSim {
   private finish(w: 0 | 1): void {
     this.winner = w;
     this.phase = 'over';
+    for (const u of this.units) u.hidden = false;
   }
 
   losses(side: 0 | 1): number {
