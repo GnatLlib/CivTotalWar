@@ -3,64 +3,18 @@
  * battle and strength estimates all read these numbers.
  */
 
+import { ARMY_BOOKS } from './armies';
+import type { Banner, Gear, GearStat, Upgrade } from './gear-types';
+import { rating } from './rating';
 import { UNITS, type UnitClass, type UnitDef } from './units';
 
-/** Figures that equipment and banners may change. The headcount and the ranks stay as they are. */
-export type GearStat =
-  | 'atk'
-  | 'def'
-  | 'armor'
-  | 'dmg'
-  | 'ap'
-  | 'charge'
-  | 'morale'
-  | 'walk'
-  | 'run'
-  | 'vsCav'
-  | 'range'
-  | 'ammo'
-  | 'reload'
-  | 'mdmg'
-  | 'scatter'
-  | 'tire';
-export type GearKind = 'weapon' | 'ammunition' | 'shield' | 'armour' | 'mount';
-
-interface Upgrade {
-  id: string;
-  name: string;
-  /** What it is good for, in one sentence. The numbers are added on screen. */
-  desc: string;
-  cls: UnitClass[];
-  /** Regiments of those classes that cannot take it. */
-  not?: string[];
-  add?: Partial<Record<GearStat, number>>;
-  /** Applied after `add`. */
-  mul?: Partial<Record<GearStat, number>>;
-  /** Share of a regiment's strength it adds, as measured in simulated battles. For the odds and auto-resolve. */
-  power: number;
-}
-export interface Gear extends Upgrade {
-  /** A regiment carries at most one of each kind. */
-  kind: GearKind;
-}
-export interface Aura {
-  /** Metres between the centres of two regiments. */
-  range: number;
-  /** Morale of friends in range while the banner flies, the bearers included. */
-  friends?: number;
-  /** Morale of enemies in range while the banner flies. */
-  foes?: number;
-  /** Morale of friends in range while the bearers are running away. */
-  fallen?: number;
-}
-export interface Banner extends Upgrade {
-  aura?: Aura;
-}
+export type { Aura, Banner, Gear, GearKind, GearStat } from './gear-types';
 
 /** The most pieces of equipment one regiment carries. A banner comes on top. */
 export const MAX_GEAR = 2;
 const FOOT: UnitClass[] = ['infantry', 'spear'];
 
+/** Common equipment, for regiments that belong to no nation. */
 export const GEAR: Gear[] = [
   {
     id: 'axes',
@@ -193,7 +147,10 @@ export const GEAR: Gear[] = [
 
 const CARRIERS: UnitClass[] = [...FOOT, 'missile', 'cavalry'];
 
-/** Auras do not add up: a regiment feels the strongest of each sort in range. */
+/**
+ * Common banners. Every nation's regiments can carry them too.
+ * Auras do not add up: a regiment feels the strongest of each sort in range.
+ */
 export const BANNERS: Banner[] = [
   {
     id: 'ancestral',
@@ -239,8 +196,12 @@ export const BANNERS: Banner[] = [
 ];
 
 const byId = <T extends Upgrade>(list: T[]): Map<unknown, T> => new Map(list.map((g) => [g.id, g]));
-const GEAR_BY_ID = byId(GEAR),
-  BANNER_BY_ID = byId(BANNERS);
+const books = Object.values(ARMY_BOOKS);
+/** Everything there is, common and national. */
+export const ALL_GEAR: Gear[] = [...GEAR, ...books.flatMap((b) => b.gear)];
+export const ALL_BANNERS: Banner[] = [...BANNERS, ...books.flatMap((b) => b.banners)];
+const GEAR_BY_ID = byId(ALL_GEAR),
+  BANNER_BY_ID = byId(ALL_BANNERS);
 
 /** What a regiment carries, as stored and as passed to a battle. */
 export interface Carried {
@@ -248,13 +209,22 @@ export interface Carried {
   banner?: string;
 }
 
-const suits = (g: Upgrade, type: string): boolean => {
+/** Shields need an arm free for one, ammunition something to shoot with, and tack something to ride. */
+const HAS: Partial<Record<Gear['kind'], (d: UnitDef) => boolean>> = {
+  shield: (d) => !d.look || d.look.shield !== 'none',
+  ammunition: (d) => d.range > 0,
+  mount: (d) => d.cls === 'cavalry',
+};
+const suits = (g: Upgrade & Partial<Pick<Gear, 'kind'>>, type: string): boolean => {
   const d = UNITS[type];
   // The general's own guard is not a regiment to equip.
-  return !!d && type !== 'general' && g.cls.includes(d.cls) && !g.not?.includes(type);
+  if (!d || type === 'general' || !g.cls.includes(d.cls) || g.not?.includes(type)) return false;
+  if (g.lines && !g.lines.includes(d.line ?? '')) return false;
+  if (!g.kind) return !g.civ || g.civ === d.civ;
+  return g.civ === d.civ && (HAS[g.kind]?.(d) ?? true);
 };
-export const gearFor = (type: string): Gear[] => GEAR.filter((g) => suits(g, type));
-export const bannersFor = (type: string): Banner[] => BANNERS.filter((b) => suits(b, type));
+export const gearFor = (type: string): Gear[] => ALL_GEAR.filter((g) => suits(g, type));
+export const bannersFor = (type: string): Banner[] => ALL_BANNERS.filter((b) => suits(b, type));
 
 /** The pieces this type may really carry together: known ones that suit it, one of each kind, up to the limit. */
 export function gearOf(type: string, ids: unknown): Gear[] {
@@ -281,7 +251,17 @@ export function equipped(type: string, { equipment, banner }: Carried): UnitDef 
   d.armor = Math.max(0, d.armor);
   return d;
 }
+/** Share of the regiment's strength one piece adds. */
+export function gainOf(type: string, g: Upgrade): number {
+  if (g.power !== undefined) return g.power;
+  const d = UNITS[type],
+    e = { ...d };
+  for (const k in g.add) e[k as GearStat] += g.add[k as GearStat]!;
+  for (const k in g.mul) e[k as GearStat] *= g.mul[k as GearStat]!;
+  return rating(e) / rating(d) - 1;
+}
 /** How much stronger the regiment is for what it carries; 1 without anything. */
 export function carriedPower(type: string, { equipment, banner }: Carried): number {
-  return 1 + gearOf(type, equipment).reduce((n, g) => n + g.power, bannerOf(type, banner)?.power ?? 0);
+  const flag = bannerOf(type, banner);
+  return gearOf(type, equipment).reduce((n, g) => n + gainOf(type, g), 1 + (flag ? gainOf(type, flag) : 0));
 }

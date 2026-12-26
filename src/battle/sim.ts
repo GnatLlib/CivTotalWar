@@ -292,7 +292,7 @@ export class BattleSim {
         this.unit[i] = u.id;
         this.hp[i] = u.def.hp * HP_SCALE;
         this.cd[i] = this.rng.range(0, 1) * Math.max(u.def.interval, u.def.reload * 0.5);
-        this.rad[i] = u.def.cls === 'cavalry' ? 0.92 : u.def.cls === 'siege' ? 2 : 0.43;
+        this.rad[i] = u.def.girth ?? (u.def.cls === 'cavalry' ? 0.92 : u.def.cls === 'siege' ? 2 : 0.43);
       }
     }
     this.deploy(0);

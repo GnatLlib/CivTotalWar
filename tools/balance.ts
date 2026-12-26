@@ -1,0 +1,194 @@
+import { BattleSim, type BUnit } from '../src/battle/sim';
+import { NO_MODS, type BattleSetup, type SideSetup } from '../src/battle/types';
+import { ARMY_BOOKS } from '../src/data/armies';
+import { gainOf, gearFor } from '../src/data/gear';
+import { fire, melee, rating } from '../src/data/rating';
+import { GAIN, STRENGTH } from '../src/data/tiers';
+import { UNITS, type UnitDef } from '../src/data/units';
+
+const [shard, shards] = [Number(process.argv[2]), Number(process.argv[3])],
+  [cmd] = process.argv.slice(4);
+
+const side = (type: string, men: number): SideSetup => ({
+  faction: 0,
+  civ: 'rome',
+  name: 'x',
+  color: 0,
+  accent: 0,
+  general: null,
+  mods: { ...NO_MODS },
+  units: [{ regId: 1, type, men, xp: 0 }],
+});
+function clash(a: string, am: number, b: string, bm: number, seed: number, swap: boolean): number {
+  const x = side(a, am),
+    y = side(b, bm);
+  const s: BattleSetup = {
+    seed,
+    sides: swap ? [y, x] : [x, y],
+    player: -1,
+    biome: 'grass',
+    hills: false,
+    forest: false,
+    city: null,
+    title: '',
+  };
+  const sim = new BattleSim(s);
+  sim.field.h.fill(0);
+  sim.field.wood.fill(0);
+  const [u, v] = sim.units;
+  sim.teleport(u, 0, 40, Math.PI);
+  sim.teleport(v, 0, -40, 0);
+  sim.start();
+  while (sim.phase !== 'over' && sim.time < 300) {
+    if (sim.tick % 40 === 0) {
+      if (u.order.type === 'idle' && v.state === 'ready') sim.orderAttack(u, v, true);
+      if (v.order.type === 'idle' && u.state === 'ready') sim.orderAttack(v, u, true);
+    }
+    sim.step();
+    sim.events.length = 0;
+  }
+  const left = (p: BUnit): number => (p.state === 'ready' ? p.alive / p.men0 : 0);
+  return Math.sign(left(u) - left(v)) * (swap ? -1 : 1);
+}
+/** Strength against one foe: how many times its usual men the foe needs to win half the time. */
+export function gauge(id: string, foe: string, pairs = 3): number {
+  let lo = -2.2,
+    hi = 2.2;
+  for (let k = 0; k < 6; k++) {
+    const m = (lo + hi) / 2,
+      f = 2 ** m;
+    // Both sides are scaled, so neither army gets unwieldy.
+    const am = Math.max(2, Math.round(UNITS[id].men / Math.sqrt(f))),
+      bm = Math.max(2, Math.round(UNITS[foe].men * Math.sqrt(f)));
+    let w = 0;
+    for (let i = 0; i < pairs; i++)
+      for (const s of [false, true]) w += clash(id, am, foe, bm, 77 + i * 13 + k * 101, s);
+    if (w > 0) lo = m;
+    else hi = m;
+  }
+  return 2 ** ((lo + hi) / 2);
+}
+const say = (i: number, s: string): void => console.log(`${i}|${s}`);
+
+if (cmd === 'fit') {
+  const v = (id: string, base: string, d: Partial<UnitDef>): string => {
+    UNITS[id] = { ...UNITS[base], ...d, id };
+    return id;
+  };
+  const S = UNITS.swordsmen,
+    ids = [
+      'warband',
+      'spearmen',
+      'swordsmen',
+      'heavy',
+      'pikemen',
+      'militia',
+      'horsemen',
+      'cataphracts',
+      'archers',
+      'crossbows',
+      v('atk+12', 'swordsmen', { atk: S.atk + 12 }),
+      v('atk-12', 'swordsmen', { atk: S.atk - 12 }),
+      v('def+12', 'swordsmen', { def: S.def + 12 }),
+      v('def-12', 'swordsmen', { def: S.def - 12 }),
+      v('arm+25', 'swordsmen', { armor: S.armor + 25 }),
+      v('arm-25', 'swordsmen', { armor: S.armor - 25 }),
+      v('dmg+3', 'swordsmen', { dmg: S.dmg + 3 }),
+      v('ap+.35', 'swordsmen', { ap: S.ap + 0.35 }),
+      v('hp+8', 'swordsmen', { hp: S.hp + 8 }),
+      v('mor+18', 'swordsmen', { morale: S.morale + 18 }),
+      v('mor-14', 'swordsmen', { morale: S.morale - 14 }),
+      v('chg+14', 'swordsmen', { charge: S.charge + 14 }),
+      v('int-.4', 'swordsmen', { interval: S.interval - 0.4 }),
+      v('reach+.9', 'swordsmen', { reach: S.reach + 0.9 }),
+      v('men100', 'swordsmen', { men: 100 }),
+      v('men60', 'swordsmen', { men: 60 }),
+      v('mass1.6', 'swordsmen', { mass: 1.6 }),
+      v('horse chg+16', 'horsemen', { charge: 40 }),
+      v('horse atk+12', 'horsemen', { atk: 40 }),
+      v('horse arm+30', 'horsemen', { armor: 45 }),
+      v('elephants', 'horsemen', {
+        men: 10,
+        hp: 260,
+        atk: 36,
+        def: 20,
+        armor: 30,
+        dmg: 24,
+        ap: 0.4,
+        charge: 46,
+        run: 7,
+        mass: 14,
+        files: 5,
+        spacing: 5,
+        morale: 55,
+        interval: 1.5,
+        reach: 2.6,
+      }),
+      v('chariots', 'horsemen', {
+        men: 16,
+        hp: 110,
+        atk: 32,
+        def: 22,
+        armor: 20,
+        dmg: 14,
+        ap: 0.25,
+        charge: 44,
+        run: 10,
+        mass: 7,
+        files: 6,
+        spacing: 4.4,
+        morale: 52,
+        interval: 1.4,
+        reach: 2.4,
+      }),
+    ];
+  ids.forEach((id, i) => {
+    if (i % shards !== shard) return;
+    const g = ['warband', 'swordsmen', 'heavy'].map((f) => gauge(id, f));
+    const eq = Math.cbrt(g[0] * 10 * g[1] * 18 * g[2] * 28);
+    say(
+      i,
+      `${id.padEnd(14)} power ${String(UNITS[id].power).padStart(3)}  measured ${eq.toFixed(1).padStart(5)}  [${g.map((x) => x.toFixed(2)).join(' ')}]  melee ${melee(UNITS[id]).toFixed(1)} fire ${fire(UNITS[id]).toFixed(1)}`,
+    );
+  });
+}
+
+// node tools/run.mjs table <nation>: every regiment and piece of equipment with its worth
+if (cmd === 'table' && shard === 0) {
+  let n = 0;
+  if (!process.argv[5])
+    for (const d of Object.values(UNITS))
+      say(n++, `${d.id.padEnd(14)} table ${d.power} rating ${rating(d).toFixed(1)}`);
+  else {
+    const b = ARMY_BOOKS[process.argv[5]];
+    for (const d of b.units) {
+      const [lo, hi] = STRENGTH[d.cls][d.tier!];
+      say(
+        n++,
+        `${`${d.line} ${d.tier}`.padEnd(14)} ${d.id.padEnd(30)} ${d.cls.padEnd(9)} strength ${rating(d).toFixed(1).padStart(5)} (${lo}-${hi}) cost ${String(d.cost).padStart(3)} upkeep ${d.upkeep}  ${d.tech ?? '-'}`,
+      );
+    }
+    for (const g of b.gear) {
+      const u = b.units.filter((d) => gearFor(d.id).includes(g)),
+        k = u.map((d) => gainOf(d.id, g)),
+        [lo, hi] = GAIN[g.tier!];
+      say(
+        n++,
+        `${`${g.line} ${g.tier}`.padEnd(14)} ${g.id.padEnd(30)} ${g.kind.padEnd(10)} adds ${Math.min(...k).toFixed(3)} to ${Math.max(...k).toFixed(3)} (best should be ${lo}-${hi}) on ${u.length} regiments  ${g.tech ?? '-'}`,
+      );
+    }
+  }
+}
+// node tools/run.mjs gauge <nation>: rated strength against the strength shown in simulated duels
+if (cmd === 'gauge')
+  ARMY_BOOKS[process.argv[5]].units
+    .filter((d) => d.cls !== 'siege')
+    .forEach((d, i) => {
+      if (i % shards !== shard) return;
+      const g = ['warband', 'swordsmen', 'heavy'].map((f) => gauge(d.id, f, 2)),
+        eq = Math.cbrt(g[0] * 10 * g[1] * 18 * g[2] * 28);
+      say(
+        i,
+        `${d.id.padEnd(30)} ${d.cls.padEnd(9)} tier ${d.tier} rated ${rating(d).toFixed(1).padStart(5)}  head-on duels ${eq.toFixed(1).padStart(5)}  ratio ${(eq / rating(d)).toFixed(2)}`,
+      );
+    });

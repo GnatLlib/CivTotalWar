@@ -4,6 +4,7 @@ export * from './rules/diplomacy';
 export * from './rules/tiles';
 export * from './rules/economy';
 export * from './rules/production';
+export * from './rules/armoury';
 export * from './rules/naval';
 export * from './rules/armies';
 export * from './rules/movement';

@@ -59,6 +59,7 @@ const ICONS: Record<Gear['kind'], string> = {
   shield: 'shield',
   armour: 'armour',
   mount: 'cavalry',
+  training: 'flag',
 };
 /** Bows and engines are weapons too, but nothing like a sword. */
 const SHOOTERS: Partial<Record<UnitClass, string>> = { missile: 'missile', siege: 'siege' };

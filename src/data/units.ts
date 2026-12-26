@@ -1,82 +1,13 @@
-export type UnitClass = 'infantry' | 'spear' | 'missile' | 'cavalry' | 'siege';
+import { ARMY_BOOKS } from './armies';
+import { UNIT_BASE, type UnitDef } from './unit-types';
 
-export interface UnitDef {
-  id: string;
-  name: string;
-  cls: UnitClass;
-  /** Full-strength headcount (engines for siege). */
-  men: number;
-  hp: number;
-  atk: number;
-  def: number;
-  /** Percent of non-piercing damage absorbed. */
-  armor: number;
-  dmg: number;
-  /** Share of damage that ignores armour. */
-  ap: number;
-  /** Extra attack and damage on impact, fading over a few seconds. */
-  charge: number;
-  morale: number;
-  walk: number;
-  run: number;
-  reach: number;
-  /** Seconds between blows. */
-  interval: number;
-  mass: number;
-  vsCav: number;
-  range: number;
-  minRange: number;
-  ammo: number;
-  reload: number;
-  mdmg: number;
-  /** Shot scatter in metres per 100 m of range. */
-  scatter: number;
-  cost: number;
-  upkeep: number;
-  tech: string | null;
-  needs: 'iron' | 'horses' | null;
-  /** Campaign movement points. */
-  mp: number;
-  /** Weight used by auto-resolve and the AI. */
-  power: number;
-  files: number;
-  spacing: number;
-  /** How fast it tires; 1 is usual. */
-  tire: number;
-  desc: string;
-  recruitable: boolean;
-}
+export type { Tier, UnitClass, UnitDef } from './unit-types';
 
-const base = {
-  hp: 20,
-  ap: 0.15,
-  charge: 6,
-  morale: 50,
-  walk: 2.4,
-  run: 4.6,
-  reach: 1.7,
-  interval: 1.7,
-  mass: 1,
-  vsCav: 0,
-  range: 0,
-  minRange: 0,
-  ammo: 0,
-  reload: 0,
-  mdmg: 0,
-  scatter: 0,
-  needs: null,
-  mp: 3,
-  files: 20,
-  spacing: 1.15,
-  tire: 1,
-  tech: null,
-  recruitable: true,
-} as const;
+type Def = Omit<UnitDef, keyof typeof UNIT_BASE> & Partial<UnitDef>;
+const u = (d: Def): UnitDef => ({ ...UNIT_BASE, ...d }) as UnitDef;
 
-type Def = Omit<UnitDef, keyof typeof base> & Partial<UnitDef>;
-const u = (d: Def): UnitDef => ({ ...base, ...d }) as UnitDef;
-
-const LIST: UnitDef[] = [
+/** Regiments that belong to no nation: raiders, the town watch, and armies in campaigns from before nations had their own. */
+export const COMMON: UnitDef[] = [
   u({
     id: 'militia',
     name: 'Town Watch',
@@ -361,8 +292,11 @@ const LIST: UnitDef[] = [
   }),
 ];
 
-export const UNITS: Record<string, UnitDef> = Object.fromEntries(LIST.map((d) => [d.id, d]));
-export const RECRUITABLE = LIST.filter((d) => d.recruitable);
+export const UNITS: Record<string, UnitDef> = Object.fromEntries(
+  [...COMMON, ...Object.values(ARMY_BOOKS).flatMap((b) => b.units)].map((d) => [d.id, d]),
+);
+/** Common regiments that can be raised. For what a nation raises, see `rosterOf`. */
+export const RECRUITABLE = COMMON.filter((d) => d.recruitable);
 export const ARMY_CAP = 12;
 /** Most regiments one side may field once neighbouring armies join in. */
 export const BATTLE_CAP = 18;

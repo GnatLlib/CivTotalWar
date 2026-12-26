@@ -19,6 +19,9 @@ export interface Regiment {
   type: string;
   men: number;
   xp: number;
+  /** Ids from the tables in `data/gear.ts`. Absent without any, and in campaigns saved before there was any. */
+  equipment?: string[];
+  banner?: string;
 }
 export interface General {
   name: string;

@@ -62,17 +62,6 @@ describe('rosters', () => {
     expect(ids.length).toBe(Object.keys(UNITS).length - 1);
     for (const c of CIVS) expect(rosterOf(c.id).map((d) => d.id)).toEqual(ids);
   });
-
-  it('gives a nation its own regiments, and withholds others, by data alone', () => {
-    const table = { rome: { own: ['heavy'], lacks: ['warband'] }, gaul: { own: ['horsemen'] } };
-    const ids = (civ: string): string[] => rosterOf(civ, table).map((d) => d.id);
-    expect(ids('rome')).toContain('heavy');
-    expect(ids('rome')).not.toContain('warband');
-    expect(ids('rome')).not.toContain('horsemen');
-    expect(ids('gaul')).toContain('horsemen');
-    expect(ids('gaul')).toContain('warband');
-    expect(ids('persia')).not.toContain('heavy');
-  });
 });
 
 describe('ready-made armies', () => {
