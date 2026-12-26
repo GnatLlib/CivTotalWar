@@ -1,5 +1,6 @@
 import type { BattleOutcome, BattleSetup, Biome, SideMods, SideSetup, UnitSetup } from '../battle/types';
 import { clamp } from '../core/noise';
+import { carriedPower } from '../data/gear';
 import { UNITS, BATTLE_CAP } from '../data/units';
 import {
   armyById,
@@ -161,7 +162,7 @@ export function odds(setup: BattleSetup): [number, number] {
     const sd = setup.sides[i];
     let p = sd.units.reduce((n, u) => {
       const d = UNITS[u.type];
-      return n + d.power * (u.men / d.men) * (1 + u.xp * 0.05);
+      return n + d.power * (u.men / d.men) * (1 + u.xp * 0.05) * carriedPower(u.type, u);
     }, 0);
     if (sd.general) p = (p + 8) * (1 + sd.general.level * 0.04);
     // The general's own bonus is counted above, so this is only what the situation adds or takes away.

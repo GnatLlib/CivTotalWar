@@ -5,11 +5,13 @@ import { browserStore } from '../audio/settings';
 import type { BattleSetup } from '../battle/types';
 import { odds } from '../campaign/encounter';
 import { CIV, CIVS, type CivDef } from '../data/civs';
+import { bannerOf, bannersFor, gearFor, gearOf, MAX_GEAR, type Banner, type Gear } from '../data/gear';
 import { rosterOf } from '../data/rosters';
 import { UNITS, type UnitDef } from '../data/units';
 import { PortraitStudio } from '../gfx/portraits';
 import { h, hex, onColor, tooltip } from './dom';
-import { cell, CLASS_NAME, MAIN_STATS, traits } from './faction-facts';
+import { cell, CLASS_NAME, DETAIL_STATS, MAIN_STATS, traits, type Stat } from './faction-facts';
+import { effects, iconOf } from './gear-facts';
 import { icon, unitIcon } from './icons';
 import { modal } from './modal';
 import {
@@ -34,6 +36,7 @@ import {
   setExtras,
   setPlace,
   toBattleSetup,
+  toggleGear,
   totals,
   whyFull,
   type Place,
@@ -65,6 +68,25 @@ const SIZE_NAMES: [Size, string][] = [
 ];
 /** Cost and upkeep mean nothing outside the campaign. */
 const STATS = MAIN_STATS.filter((s) => s.id !== 'cost' && s.id !== 'upkeep');
+/** Finer figures, shown only where something the regiment carries changes them. */
+const FINE_STATS: Stat[] = [
+  ...DETAIL_STATS.filter((s) => s.id !== 'walk'),
+  {
+    id: 'scatter',
+    label: 'Scatter',
+    hint: 'How far shots stray, in metres for every 100 m they fly.',
+    get: (d) => (d.range ? d.scatter : null),
+    low: true,
+  },
+  {
+    id: 'tire',
+    label: 'Tiring',
+    hint: 'How fast it tires, compared with an ordinary regiment. Tired men are slower, weaker and less steady.',
+    get: (d) => d.tire * 100,
+    unit: '%',
+    low: true,
+  },
+];
 const stat = (id: string, d: UnitDef): string =>
   String(Math.round(MAIN_STATS.find((s) => s.id === id)!.get(d) ?? 0));
 
@@ -177,7 +199,9 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
   function tile(who: Who, r: Regiment, civ: CivDef): HTMLElement {
     const d = regimentStats(r, civ),
       on = r.id === chosen[who],
-      xp = r.extras?.xp ?? 0;
+      xp = r.extras?.xp ?? 0,
+      flag = bannerOf(r.type, r.extras?.banner),
+      carried = [...gearOf(r.type, r.extras?.equipment), ...(flag ? [flag] : [])];
     return h(
       'button.qb-tile',
       {
@@ -200,6 +224,13 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
         ),
       ),
       xp ? h('span.qb-xp', { role: 'img', 'aria-label': `Experience ${xp}` }, chevrons(xp)) : null,
+      carried.length
+        ? h('span.qb-carried', {
+            role: 'img',
+            'aria-label': `Carries ${carried.map((g) => g.name).join(', ')}`,
+            html: carried.map((g) => icon(iconOf(g))).join(''),
+          })
+        : null,
     );
   }
   /** The marks the campaign puts on experienced regiments. */
@@ -233,6 +264,66 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
         ),
         h('p.hint', {}, 'Each level adds 2 to attack, defence and morale, and steadies the aim of archers.'),
       ),
+      ...upgrades(who, r),
+    ];
+  }
+  /** A button for everything the regiment could carry, pressed for what it does. */
+  function upgrades(who: Who, r: Regiment): HTMLElement[] {
+    const has = gearOf(r.type, r.extras?.equipment),
+      flag = bannerOf(r.type, r.extras?.banner),
+      flags = bannersFor(r.type);
+    const pick = (g: Gear | Banner, on: boolean, full: boolean, next: () => QuickPlan): HTMLElement =>
+      tooltip(
+        h(
+          'button.qb-pick',
+          {
+            class: on ? 'on' : '',
+            'aria-pressed': on,
+            'data-k': `${who}-take-${g.id}`,
+            disabled: full,
+            onclick: () => commit(next()),
+          },
+          h('i', { html: icon(iconOf(g)) }),
+          h('b', {}, g.name),
+          h(
+            'small.num',
+            {},
+            ...effects(g).map((e) => h('span', { class: e.good ? 'fo-changed' : 'qb-worse' }, e.text)),
+          ),
+        ),
+        () => g.desc,
+      );
+    const field = (label: string, hint: string, picks: HTMLElement[]): HTMLElement =>
+      h(
+        'div.field',
+        {},
+        h('span.lbl', {}, label),
+        h('p.hint', {}, hint),
+        h('div.qb-picks', { role: 'group', 'aria-label': label }, ...picks),
+      );
+    return [
+      field(
+        'Equipment',
+        `${has.length} of ${MAX_GEAR}, no two of a kind. ${has.length < MAX_GEAR ? 'Everything has its price.' : 'Take one off to carry another kind.'}`,
+        gearFor(r.type).map((g) =>
+          pick(g, has.includes(g), has.length >= MAX_GEAR && !has.some((x) => x.kind === g.kind), () =>
+            toggleGear(plan, who, r, g),
+          ),
+        ),
+      ),
+      ...(flags.length
+        ? [
+            field(
+              'Banner',
+              'One at most. Two of the same banner side by side do not add up.',
+              flags.map((b) =>
+                pick(b, b === flag, false, () =>
+                  setExtras(plan, who, r.id, { banner: b === flag ? undefined : b.id }),
+                ),
+              ),
+            ),
+          ]
+        : []),
     ];
   }
 
@@ -279,19 +370,20 @@ export function quickBattle(start: (b: BattleSetup) => void): void {
       h(
         'dl.qb-stats',
         {},
-        ...STATS.map((st) => ({ st, c: cell(st, d, civ, mine) }))
-          .filter(({ c }) => c.value !== null)
-          .map(({ st, c }) =>
-            tooltip(
-              h(
-                'div',
-                { class: c.delta ? 'fo-changed' : '' },
-                h('dt', {}, st.label),
-                h('dd.num', {}, c.text, c.delta ? h('small', {}, ` ${c.delta}`) : null),
-              ),
-              () => st.hint,
+        ...[
+          ...STATS.map((st) => ({ st, c: cell(st, d, civ, mine) })).filter(({ c }) => c.value !== null),
+          ...FINE_STATS.map((st) => ({ st, c: cell(st, d, civ, mine) })).filter(({ c }) => c.delta),
+        ].map(({ st, c }) =>
+          tooltip(
+            h(
+              'div',
+              { class: c.delta ? (c.delta.startsWith('−') === !!st.low ? 'fo-changed' : 'qb-worse') : '' },
+              h('dt', {}, st.label),
+              h('dd.num', {}, c.text, c.delta ? h('small', {}, ` ${c.delta}`) : null),
             ),
+            () => st.hint,
           ),
+        ),
       ),
       ...extrasControls(who, r),
     );

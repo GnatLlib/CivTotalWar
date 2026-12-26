@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { audio } from '../audio';
 import { clamp } from '../core/noise';
+import type { Banner, Gear } from '../data/gear';
 import { clearTips, h, hex, tooltip } from '../ui/dom';
+import { effects, iconOf } from '../ui/gear-facts';
 import { icon, unitIcon } from '../ui/icons';
 import { BattleAI } from './ai';
 import { FIELD_D, FIELD_W } from './field';
@@ -24,6 +26,8 @@ interface Card {
   ammo: HTMLElement | null;
   state: HTMLElement;
 }
+
+const carried = (u: BUnit): (Gear | Banner)[] => [...u.gear, ...(u.banner ? [u.banner] : [])];
 
 /** A live battle: runs the simulation, takes player orders and draws the HUD. */
 export class BattleScreen {
@@ -193,15 +197,28 @@ export class BattleScreen {
         ammo && h('span.bar.ammo', {}, ammo),
         state,
       );
-      tooltip(el, () => [h('b', {}, u.name), h('div', {}, u.def.desc)]);
+      tooltip(el, () => [
+        h('b', {}, u.name),
+        h('div', {}, u.def.desc),
+        ...carried(u).map((g) =>
+          h(
+            'div',
+            {},
+            h('b', {}, `${g.name}: `),
+            effects(g)
+              .map((e) => e.text)
+              .join(', '),
+          ),
+        ),
+      ]);
       cards.append(el);
       this.cards.set(u.id, { el, men, bar: barEl, ammo, state });
     }
     for (const u of this.sim.units) {
       const el = h('button.banner', {
         style: `--c:${hex(s.sides[u.side].color)}`,
-        html: `<span class="veil">${HIDDEN_ICON}</span>${unitIcon(u.def.id)}<i></i>`,
-        'aria-label': u.name,
+        html: `<span class="veil">${HIDDEN_ICON}</span>${unitIcon(u.def.id)}${u.banner ? `<span class="flag">${icon('flag')}</span>` : ''}<i></i>`,
+        'aria-label': u.banner ? `${u.name}, ${u.banner.name}` : u.name,
       });
       el.classList.toggle('foe', u.side !== this.me);
       el.addEventListener('pointerdown', (e) => {
@@ -466,6 +483,13 @@ export class BattleScreen {
           row('Armour', show.def.armor),
           show.def.charge > 9 ? row('Charge', show.def.charge) : null,
         ),
+        carried(show).length
+          ? h(
+              'ul',
+              { 'aria-label': 'Carries' },
+              ...carried(show).map((g) => h('li', {}, h('span', { html: icon(iconOf(g)) }), g.name)),
+            )
+          : '',
       );
       this.info.hidden = false;
     } else this.info.hidden = true;
@@ -856,9 +880,8 @@ export class BattleScreen {
         el.style.display = 'none';
         continue;
       }
-      v.set(u.cx, this.view.ground(u.cx, u.cz) + (u.def.cls === 'cavalry' ? 7 : 6), u.cz).project(
-        this.camera,
-      );
+      const lift = (u.def.cls === 'cavalry' ? 7 : 6) + (u.banner ? 1.2 : 0);
+      v.set(u.cx, this.view.ground(u.cx, u.cz) + lift, u.cz).project(this.camera);
       if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) {
         el.style.display = 'none';
         continue;

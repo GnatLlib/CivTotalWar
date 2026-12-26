@@ -146,6 +146,23 @@
 .unit-info dd {
   margin: 0;
 }
+.unit-info ul {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 7px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font-size: 14.5px;
+}
+.unit-info li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.unit-info li .ic {
+  color: var(--gold);
+}
 .deploybar {
   position: absolute;
   left: 50%;
@@ -189,6 +206,16 @@
   background: var(--bone);
   transform-origin: left;
   margin-top: 3px;
+}
+.banner .flag {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #0c151c;
+  color: var(--gold);
+  font-size: 11px;
 }
 .banner.on {
   outline: 2px solid var(--brass);

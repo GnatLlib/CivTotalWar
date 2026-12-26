@@ -6,6 +6,7 @@
 import { NO_MODS, type BattleSetup, type SideMods, type SideSetup, type UnitSetup } from '../battle/types';
 import { Rng } from '../core/rng';
 import { CIV, CIVS, type CivBonus, type CivDef } from '../data/civs';
+import { bannerOf, equipped, gearOf, MAX_GEAR, type Gear } from '../data/gear';
 import { rosterOf } from '../data/rosters';
 import { BATTLE_CAP, UNITS, type UnitClass, type UnitDef } from '../data/units';
 import { CLASS_NAME, fielded } from './faction-facts';
@@ -13,15 +14,16 @@ import { CLASS_NAME, fielded } from './faction-facts';
 /**
  * What can set one regiment apart from others of its type. Everything is optional, and absent means standard.
  *
- * To make another attribute work: accept its values in `cleanExtras`, give it an effect in `fieldUnit` (and in
- * `regimentStats`, so the figures on screen agree), and add its control to `extrasControls` in quick-battle.ts.
+ * Equipment and banners are rows in `data/gear.ts`. To make another attribute work: accept its values in
+ * `cleanExtras`, give it an effect in `fieldUnit` (and in `regimentStats`, so the figures on screen agree), and
+ * add its control to `extrasControls` in quick-battle.ts.
  */
 export interface RegimentExtras {
   /** Experience, from 1 to `MAX_XP`, as regiments earn it in the campaign. */
   xp?: number;
-  /** Ids of better weapons, armour and other gear. Not in the game yet. */
+  /** Ids of better weapons, armour and other gear, at most `MAX_GEAR` and one of each kind. */
   equipment?: string[];
-  /** Id of a special banner. Not in the game yet. */
+  /** Id of a special banner. */
   banner?: string;
   /** Ids of any other bonuses. Not in the game yet. */
   bonuses?: string[];
@@ -296,10 +298,18 @@ export const removeRegiment = (p: QuickPlan, who: Who, id: number): QuickPlan =>
   withSide(p, who, { edited: true, regiments: p.sides[who].regiments.filter((r) => r.id !== id) });
 export const clearArmy = (p: QuickPlan, who: Who): QuickPlan =>
   withSide(p, who, { edited: true, regiments: [] });
+/** Takes up a piece of equipment, in place of another of its kind, or lays it down if the regiment has it. */
+export function toggleGear(p: QuickPlan, who: Who, r: Regiment, g: Gear): QuickPlan {
+  const has = gearOf(r.type, r.extras?.equipment),
+    rest = has.filter((x) => x.kind !== g.kind);
+  if (!has.includes(g) && rest.length >= MAX_GEAR) return p;
+  const next = has.includes(g) ? rest : [...rest, g];
+  return setExtras(p, who, r.id, { equipment: next.map((x) => x.id) });
+}
 export function setExtras(p: QuickPlan, who: Who, id: number, change: RegimentExtras): QuickPlan {
   const regiments = p.sides[who].regiments.map((r) => {
     if (r.id !== id) return r;
-    const extras = cleanExtras({ ...r.extras, ...change });
+    const extras = cleanExtras(r.type, { ...r.extras, ...change });
     return { id, type: r.type, ...(extras && { extras }) };
   });
   return withSide(p, who, { edited: true, regiments });
@@ -315,15 +325,17 @@ export const battleBonus = ({ bonus: b }: CivDef): CivBonus => ({
   ammoMul: b.ammoMul,
 });
 /** One chosen regiment as the battle takes it. Whatever sets a regiment apart is applied here. */
-const fieldUnit = (r: Regiment): UnitSetup => ({
-  regId: r.id,
-  type: r.type,
-  men: UNITS[r.type].men,
-  xp: r.extras?.xp ?? 0,
+const fieldUnit = ({ id, type, extras: { xp = 0, equipment, banner } = {} }: Regiment): UnitSetup => ({
+  regId: id,
+  type,
+  men: UNITS[type].men,
+  xp,
+  ...(equipment && { equipment }),
+  ...(banner && { banner }),
 });
 /** The figures a regiment fights with, its nation's bonus and its own extras included. */
 export function regimentStats(r: Regiment, civ: CivDef): UnitDef {
-  const d = fielded(UNITS[r.type], civ),
+  const d = fielded(equipped(r.type, r.extras ?? {}), civ),
     // The simulation counts each level as two points.
     xp = 2 * (r.extras?.xp ?? 0);
   return { ...d, atk: d.atk + xp, def: d.def + xp, morale: d.morale + xp };
@@ -381,11 +393,18 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const oneOf = <T extends string>(list: readonly T[], v: unknown, or: T): T =>
   list.includes(v as T) ? (v as T) : or;
 
-/** Keeps what the game understands. Undefined for a standard regiment. */
-function cleanExtras(v: unknown): RegimentExtras | undefined {
+/** Keeps what the game understands and the regiment can use. Undefined for a standard regiment. */
+function cleanExtras(type: string, v: unknown): RegimentExtras | undefined {
   if (!isObject(v)) return undefined;
-  const xp = Math.min(MAX_XP, Math.floor(Number(v.xp)));
-  return xp > 0 ? { xp } : undefined;
+  const xp = Math.min(MAX_XP, Math.floor(Number(v.xp))),
+    equipment = gearOf(type, v.equipment).map((g) => g.id),
+    banner = bannerOf(type, v.banner)?.id;
+  const out: RegimentExtras = {
+    ...(xp > 0 && { xp }),
+    ...(equipment.length && { equipment }),
+    ...(banner && { banner }),
+  };
+  return Object.keys(out).length ? out : undefined;
 }
 /** Reads a stored plan. Anything missing or unknown falls back to the usual setup; it never fails. */
 export function readPlan(text: string | null): QuickPlan {
@@ -422,8 +441,9 @@ export function readPlan(text: string | null): QuickPlan {
       continue;
     }
     const regiments = known.slice(0, BATTLE_CAP).map((r, i): Regiment => {
-      const extras = cleanExtras(r.extras);
-      return { id: p.next + i, type: r.type as string, ...(extras && { extras }) };
+      const type = r.type as string,
+        extras = cleanExtras(type, r.extras);
+      return { id: p.next + i, type, ...(extras && { extras }) };
     });
     const edited = s.edited !== false || regiments.length < list.length;
     p = withSide(p, who, { source, size, edited, regiments }, p.next + regiments.length);

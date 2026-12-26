@@ -12,6 +12,9 @@ export interface UnitSetup {
   type: string;
   men: number;
   xp: number;
+  /** Ids from the tables in `data/gear.ts`. Whatever does not suit the type is left behind. */
+  equipment?: string[];
+  banner?: string;
 }
 export interface SideSetup {
   faction: number;
