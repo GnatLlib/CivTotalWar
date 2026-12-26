@@ -1,9 +1,11 @@
 import { clamp } from '../core/noise';
 import { Rng } from '../core/rng';
+import { bannerOf, equipped, gearOf, type Banner, type Gear } from '../data/gear';
 import { UNITS, type UnitDef } from '../data/units';
+import { updateAuras } from './auras';
 import { FIELD_D, FIELD_W, Field } from './field';
 import { deployStealth, discover, emerge, springAmbush, STEALTH, updateStealth } from './stealth';
-import type { BattleOutcome, BattleSetup } from './types';
+import type { BattleOutcome, BattleSetup, UnitSetup } from './types';
 
 export const DT = 0.05;
 export const ALIVE = 0,
@@ -29,7 +31,10 @@ export interface BUnit {
   id: number;
   side: 0 | 1;
   regId: number;
+  /** The unit table's figures, changed by what the regiment carries. */
   def: UnitDef;
+  gear: Gear[];
+  banner: Banner | null;
   general: boolean;
   name: string;
   xp: number;
@@ -87,6 +92,8 @@ export interface BUnit {
   surprise: number;
   /** Morale lost to an ambush, wearing off. */
   shock: number;
+  /** Morale from banners nearby; see auras.ts. */
+  aura: number;
 }
 
 export type SimEvent =
@@ -188,17 +195,19 @@ export class BattleSim {
     let n = 0;
     setup.sides.forEach((sd, si) => {
       const side = si as 0 | 1;
-      const list = sd.units.map((u) => ({ ...u, general: false }));
+      const list: (UnitSetup & { general: boolean })[] = sd.units.map((u) => ({ ...u, general: false }));
       if (sd.general)
         list.push({ regId: 0, type: 'general', men: UNITS.general.men, xp: sd.general.level, general: true });
       for (const u of list) {
-        const def = UNITS[u.type];
+        const def = equipped(u.type, u);
         const ammo = Math.round(def.ammo * sd.mods.ammoMul);
         this.units.push({
           id: this.units.length,
           side,
           regId: u.regId,
           def,
+          gear: gearOf(u.type, u.equipment),
+          banner: bannerOf(u.type, u.banner),
           general: u.general,
           name: u.general ? `${sd.general!.name}'s Guard` : def.name,
           xp: u.xp,
@@ -245,6 +254,7 @@ export class BattleSim {
           coverT: 0,
           surprise: 0,
           shock: 0,
+          aura: 0,
         });
         this.startMen[side] += u.men;
         n += u.men;
@@ -563,6 +573,7 @@ export class BattleSim {
   /** Twice-a-second decisions: morale, nearest enemies, what to shoot at. */
   private think(dt: number): void {
     updateStealth(this, dt);
+    updateAuras(this);
     const lost = [0, 1].map(
       (s) =>
         1 -
@@ -613,6 +624,7 @@ export class BattleSim {
         Math.max(0, crowd - 1 - support) * 5 -
         u.fatigue * 12 -
         u.shock +
+        u.aura +
         (gNear ? 10 : 0) +
         (u.rally > 0 ? 16 : 0) +
         clamp((u.killsRecent - u.recent) * 60, -8, 14) -
@@ -653,7 +665,7 @@ export class BattleSim {
             : u.moving
               ? 0.0008
               : -0.009;
-      u.fatigue = clamp(u.fatigue + work * dt * (1 + u.def.armor / 130), 0, 1);
+      u.fatigue = clamp(u.fatigue + work * dt * (1 + u.def.armor / 130) * (work > 0 ? u.def.tire : 1), 0, 1);
 
       if (u.state !== 'ready') {
         u.shoot = -1;

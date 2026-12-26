@@ -34,6 +34,8 @@ const P: Record<string, string> = {
   run: '<path d="M3 6h9v2H3zM1.500 11h9v2h-9zM3 16h9v2H3zM13 4l8.500 8L13 20z" fill="currentColor"/>',
   shield:
     '<path d="M12 2l8.500 3v6.500c0 5-3.500 8.700-8.500 10.500-5-1.800-8.500-5.500-8.500-10.500V5z" fill="currentColor"/>',
+  armour:
+    '<path d="M7 2.500 9.500 5h5L17 2.500l4.500 3-1.800 5.500-2.200-.8V21h-11V10.200l-2.200.8L2.500 5.500z" fill="currentColor"/>',
   fire: '<path d="M12 1.500c1 4 6.500 6.500 6.500 12.500a6.500 6.500 0 0 1-13 0c0-2.500 1.200-4 2.500-5.500.3 1.600 1 2.500 2 3C10 8 10.500 4.500 12 1.500z" fill="currentColor"/>',
   loose:
     '<g fill="currentColor"><circle cx="5" cy="6" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="12" cy="17" r="2"/><circle cx="19" cy="17" r="2"/></g>',

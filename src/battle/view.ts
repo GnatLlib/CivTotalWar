@@ -3,6 +3,7 @@ import { clamp, fbm, lerp, makeNoise } from '../core/noise';
 import { FigureBatch } from '../gfx/figures';
 import { detailTexture, disposeScene, GeoBuilder, rayGround } from '../gfx/geo';
 import { CameraRig } from '../gfx/rig';
+import { standard } from '../gfx/standards';
 import { FIELD_D, FIELD_W } from './field';
 import { ALIVE, DEAD, DT, FLED, type BattleSim, type BUnit } from './sim';
 import { unseen } from './stealth';
@@ -199,29 +200,10 @@ export class BattleView {
     this.stones = inst(new GeoBuilder().ico(0.42, 0x77716a).build(), 80);
 
     // Unit standards
-    const pole = new GeoBuilder()
-      .box(0.09, 4.6, 0.09, 0x5b4024, { p: [0, 2.3, 0] })
-      .box(0.9, 0.08, 0.08, 0x5b4024, { p: [0.4, 4.45, 0] })
-      .ico(0.14, 0xd9b04a, { p: [0, 4.7, 0] })
-      .build();
-    const cloth = new THREE.PlaneGeometry(0.95, 1.5, 4, 5);
     for (const u of sim.units) {
-      const g = new THREE.Group(),
-        sd = sim.setup.sides[u.side];
-      const p = new THREE.Mesh(pole, new THREE.MeshLambertMaterial({ vertexColors: true }));
-      const c = new THREE.Mesh(
-        cloth,
-        new THREE.MeshLambertMaterial({ color: sd.color, side: THREE.DoubleSide }),
-      );
-      c.position.set(0.45, 3.65, 0);
-      const s = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.95, 0.22),
-        new THREE.MeshLambertMaterial({ color: sd.accent, side: THREE.DoubleSide }),
-      );
-      s.position.set(0.45, 3.2, 0.02);
-      p.castShadow = c.castShadow = true;
-      g.add(p, c, s);
-      g.scale.setScalar(u.general ? 1.25 : 1);
+      const sd = sim.setup.sides[u.side],
+        g = standard(u.banner?.id ?? null, sd.color, sd.accent);
+      g.scale.setScalar(u.general || u.banner ? 1.25 : 1);
       this.flags.push(g);
       this.scene.add(g);
     }

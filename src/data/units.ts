@@ -41,6 +41,8 @@ export interface UnitDef {
   power: number;
   files: number;
   spacing: number;
+  /** How fast it tires; 1 is usual. */
+  tire: number;
   desc: string;
   recruitable: boolean;
 }
@@ -66,6 +68,7 @@ const base = {
   mp: 3,
   files: 20,
   spacing: 1.15,
+  tire: 1,
   tech: null,
   recruitable: true,
 } as const;
